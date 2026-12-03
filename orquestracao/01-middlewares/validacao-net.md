@@ -1,0 +1,74 @@
+# NOTES-net: pontos para validar no primeiro build (lkd-middlewares-1-net)
+
+Escrito SEM .NET SDK e SEM acesso ao NuGet (nada foi compilado nem testado). Revisei cada arquivo duas vezes.
+Ordem abaixo: do mais para o menos provável de quebrar.
+
+## Para rodar primeiro
+```bash
+cd lkd-middlewares-1-net
+dotnet test                      # ou: docker run --rm -v "$PWD":/src -w /src mcr.microsoft.com/dotnet/sdk:10.0 dotnet test
+docker compose up --build
+docker compose --profile perf run --rm k6
+```
+
+## Incertezas de compilação / API
+
+1. **Ambiguidade `FirstOrDefaultAsync` / `ToListAsync` (MongoDB.Driver x .NET 10).** O .NET 10 trouxe
+   `System.Linq.AsyncEnumerable` para a BCL, e `System.Linq` é implicit using. Se o `IFindFluent<T>` do driver
+   3.5.0 implementar `IAsyncEnumerable<T>`, as chamadas em `MongoProductRepository` ficam ambíguas (CS0121).
+   Acho que NÃO implementa, mas se der erro: chamar explicitamente
+   `IAsyncCursorSourceExtensions.FirstOrDefaultAsync(find, ct)` / `.ToListAsync(...)` ou usar
+   `using System.Linq;` com alias. Só afeta `Repositories/MongoProductRepository.cs`.
+2. **`SystemTextJsonValidationMetadataProvider`** (namespace `Microsoft.AspNetCore.Mvc.ModelBinding.Metadata`,
+   .NET 7+). É ele que deixa as chaves de `errors` em camelCase (`name` em vez de `Name`). Teste
+   `Post_with_invalid_body_returns_400_with_camelCase_errors` cobre.
+3. **`CustomizeProblemDetails` aplicado também pelo `DefaultProblemDetailsFactory`** (400 do `[ApiController]` e
+   401 do `ApiKeyFilter`). Pelo que sei, desde o .NET 7 o factory chama `ProblemDetailsOptions.CustomizeProblemDetails`.
+   Se não chamar, o 400/401 sai sem `correlationId`/`instance`/`detail` (os testes `AssertProblem` pegam). Plano B:
+   `services.Configure<ApiBehaviorOptions>(o => o.InvalidModelStateResponseFactory = ...)` e enriquecer à mão no filtro.
+4. **`ValidationProblemDetails : HttpValidationProblemDetails`** (o `is HttpValidationProblemDetails` em
+   `ProblemDetailsCustomization` que coloca o `detail` "See the 'errors' field for details."). Acredito que é assim
+   desde o .NET 7.
+5. **`RangeAttribute.MinimumIsExclusive`** (.NET 8+) em `decimal?` com operandos `double` — usado para `price > 0`.
+6. **`FilterCollection.AddService<T>()`** — existe; a variante com `order` é citada só em comentário/README.
+7. **`IProblemDetailsService.TryWriteAsync`** (.NET 8+) e `ProblemDetailsContext.Exception` (.NET 8+).
+8. **`[GeneratedRegex]` em classe `partial` com primary constructor** (`CorrelationIdMiddleware`) — deve compilar
+   (C# 12+). Ancoragem `\z` em vez de `$` de propósito.
+9. **`public partial class Program { }`**: o .NET 10 já gera `public partial class Program` via source generator;
+   a declaração explícita só deve gerar no máximo um diagnóstico informativo (ASP0027?). Se incomodar, remover.
+10. **Comportamento .NET 10 do `ExceptionHandlerMiddleware`**: assumi que, quando o `IExceptionHandler` retorna
+    `true`, o middleware não loga a exceção (por isso o `GlobalExceptionHandler` loga). Se ainda logar, aparece log
+    duplicado — inofensivo.
+11. **Headers no 500**: os testes assumem que `Response.Clear()` (feito pelo `ExceptionHandlerMiddleware`) NÃO remove
+    callbacks de `OnStarting` — então `X-Correlation-Id` e `X-Elapsed-Ms` aparecem no 500. Tenho alta confiança; é
+    um dos pontos centrais do post, vale conferir com `curl -i /api/pipeline/boom`.
+12. **Pacotes**: versões pinadas pela spec (MongoDB.Driver 3.5.0, Test.Sdk 17.14.1, xunit 2.9.3,
+    runner 3.1.4, Mvc.Testing 10.0.0). Possíveis warnings NU190x de auditoria em transitivos do driver — só warning.
+13. **`DateTime` UTC**: o JSON deve sair como `"2026-12-03T01:00:00.123Z"`. `createdAt` é truncado em ms no service.
+    Conferir que um documento criado pelo Java (Instant, `_class` ausente) é lido sem erro e vice-versa
+    (`price` como `NumberDecimal`, `stock` int32).
+
+## Paridade com o repo Java (alinhado conforme NOTES-java.md)
+
+- `perf/load.js` **byte a byte igual** ao do Java (copiado; `cmp` ok). Compose do k6 igual ao do Java:
+  `BASE_URL=http://app:8080`, `STACK=aspnetcore-10`, `RESULTS_DIR=/perf/results`, `./perf:/perf`, `user: root`.
+- ProblemDetails: `type` rfc9110 15.5.1/15.5.2/15.5.5/15.6.1 (explícitos no código, constantes em `ProblemTypes`);
+  títulos/detail iguais aos do Java (404 "Product not found" / "Product '<id>' was not found."; 401 "Unauthorized" /
+  "Missing X-Api-Key header." | "Invalid X-Api-Key header."; 500 "Internal Server Error" / "An unexpected error
+  occurred. Use the correlationId to find the details in the logs."; 400 "One or more validation errors occurred." /
+  "See the 'errors' field for details.").
+- `errors`: chaves camelCase, mensagens idênticas ao `ProductRequest.java`.
+- `X-Elapsed-Ms`: `"0.00"` InvariantCulture (ex. `12.48`).
+- Correlation id: `^[A-Za-z0-9._-]{1,64}\z`, senão novo GUID. API key: `CryptographicOperations.FixedTimeEquals`.
+- Trace: `ApiKeyFilter(skipped: GET|ok|rejected)`. Passos esperados no `/api/pipeline/trace`:
+  `CorrelationIdMiddleware, RequestTimingMiddleware, Routing, ApiKeyFilter(skipped: GET), PipelineController.Trace`.
+- **Diferença INTENCIONAL**: POST sem chave + corpo inválido → .NET **400** (filtro com Order 0 roda depois do
+  `ModelStateInvalidFilter` -2000), Java **401**. Documentado no README (Pegadinha 4) e coberto por teste.
+
+## Diferenças residuais (não bloqueantes)
+
+- O ProblemDetails do ASP.NET Core inclui `traceId` automaticamente; o do Spring não.
+- O passo de "framework" no trace é `Routing` (.NET) vs `DispatcherServlet` (Java).
+- Compose do .NET publica a porta do Mongo (`${MONGO_PORT:-27017}`); o do Java não publica. Sem conflito.
+- Nomes de env da app diferem por idioma de config: `ConnectionStrings__MongoDb`/`App__ApiKey` (.NET) vs
+  `MONGODB_URI`/`APP_API_KEY` (Java).

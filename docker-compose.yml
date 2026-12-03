@@ -1,0 +1,90 @@
+# Lado a lado: Spring Boot 4 (Java 25) x ASP.NET Core 10, apontando para o MESMO MongoDB.
+#
+# Os apps são construídos direto dos repositórios no GitHub (BuildKit aceita URL git como contexto).
+# Para outro post: POST=injecao-dependencia-2 POST_DIR=02-injecao-dependencia docker compose up --build
+#
+#   docker compose up --build                            -> mongo + java (8081) + net (8082)
+#   docker compose --profile perf run --rm k6-java       -> carga no Java
+#   docker compose --profile perf run --rm k6-net        -> carga no .NET
+#
+# Sempre rode os testes de carga UM DE CADA VEZ (mesma máquina, mesma carga, mesmos limites).
+name: lkd-java-vs-net
+
+x-limits: &limits
+  cpus: "2"
+  mem_limit: 1g
+
+services:
+  mongo:
+    image: mongo:8
+    restart: unless-stopped
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongo-data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping')"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 10s
+
+  java:
+    build:
+      context: https://github.com/LeaoSomogyi/lkd-${POST:-middlewares-1}-java.git#main
+    image: lkd-${POST:-middlewares-1}-java:side-by-side
+    ports:
+      - "8081:8080"
+    environment:
+      MONGODB_URI: mongodb://mongo:27017/lkd
+      APP_API_KEY: lkd-demo-key
+    depends_on:
+      mongo:
+        condition: service_healthy
+    <<: *limits
+
+  net:
+    build:
+      context: https://github.com/LeaoSomogyi/lkd-${POST:-middlewares-1}-net.git#main
+    image: lkd-${POST:-middlewares-1}-net:side-by-side
+    ports:
+      - "8082:8080"
+    environment:
+      ConnectionStrings__MongoDb: mongodb://mongo:27017/lkd
+      Mongo__Database: lkd
+      App__ApiKey: lkd-demo-key
+    depends_on:
+      mongo:
+        condition: service_healthy
+    <<: *limits
+
+  k6-java:
+    image: grafana/k6:latest
+    profiles: ["perf"]
+    depends_on: [java]
+    user: root
+    environment:
+      BASE_URL: http://java:8080
+      API_KEY: lkd-demo-key
+      STACK: spring-boot-4
+      RESULTS_DIR: /perf/results
+    volumes:
+      - ./posts/${POST_DIR:-01-middlewares}/perf:/perf
+    command: ["run", "/perf/load.js"]
+
+  k6-net:
+    image: grafana/k6:latest
+    profiles: ["perf"]
+    depends_on: [net]
+    user: root
+    environment:
+      BASE_URL: http://net:8080
+      API_KEY: lkd-demo-key
+      STACK: aspnetcore-10
+      RESULTS_DIR: /perf/results
+    volumes:
+      - ./posts/${POST_DIR:-01-middlewares}/perf:/perf
+    command: ["run", "/perf/load.js"]
+
+volumes:
+  mongo-data:
