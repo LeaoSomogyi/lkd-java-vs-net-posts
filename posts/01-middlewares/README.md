@@ -114,6 +114,20 @@ Hipóteses para a cauda do Java, ainda **não comprovadas** (ficam para um post 
 - O `ContentCachingResponseWrapper` do filtro de timing bufferiza todo corpo de resposta em memória (mais alocação por requisição).
 - 30 segundos de carga é pouco para o JIT da JVM atingir o pico, mesmo com warmup.
 
+## Bônus: Swagger / OpenAPI
+
+Os dois repos expõem a UI em `/swagger` e o documento em `/openapi/v1.json`, com o botão **Authorize** para a API key.
+
+| | Spring Boot 4 | ASP.NET Core 10 |
+|---|---|---|
+| Quem gera o documento | `springdoc-openapi`, biblioteca da comunidade, fora do BOM do Boot (versão fixada à mão) | `Microsoft.AspNetCore.OpenApi`, nativo desde o .NET 9 (o template deixou de trazer o Swashbuckle) |
+| UI | vem no mesmo starter | pacote à parte (`Swashbuckle.AspNetCore.SwaggerUI`) |
+| Customização | anotações (`@SecurityRequirement`, `@Schema`) e um bean `OpenAPI` | transformers de documento, operação e schema |
+
+- **Nos dois**, o POST e o DELETE saíam documentados como 200: o gerador não vê o status que o método devolve em runtime. Foi preciso anotar 201 e 204.
+- **No .NET**, `new OpenApiSecuritySchemeReference("ApiKey")` sem passar o documento compila e gera `"security": [{}]`, um requisito vazio, sem nenhum erro.
+- **No Spring**, o slice `@WebMvcTest` não carrega o springdoc, então o teste do documento usa `@SpringBootTest`.
+
 ## Como reproduzir
 
 ```bash

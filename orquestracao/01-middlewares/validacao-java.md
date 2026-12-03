@@ -77,3 +77,44 @@ docker compose up --build
 - **`createdAt`**: truncado para milissegundos na criação. JSON em ISO-8601 UTC (`...Z`).
 - **ID inválido** (não ObjectId) dá 404 em GET/PUT/DELETE.
 - **PATCH** também exige API key no Java (não há endpoint PATCH: o Spring responde 405 já no HandlerMapping, antes dos interceptors).
+
+## Swagger / OpenAPI (branch `feat/swagger`, springdoc 3.2.1 sobre Boot 4.1.2)
+
+Resultado: `mvn -B verify` (28 testes), compose + `smoke.sh` e Authorize + POST (201) no navegador, tudo OK.
+O `smoke.sh` não precisou de mudança.
+
+### O que quebrou ou saiu errado, e como foi corrigido
+
+1. **POST aparecia como 200 e DELETE como 200.** O springdoc deduz o status por reflexão e não enxerga o que
+   o `ResponseEntity` faz em runtime (201/204). Correção: `@ApiResponse(responseCode = "201",
+   useReturnTypeSchema = true)` no POST e `@ApiResponse(responseCode = "204")` no DELETE.
+2. **Respostas documentadas como `*/*`.** Correção: `springdoc.default-produces-media-type: application/json`.
+3. **O slice `@WebMvcTest` não carrega o springdoc.** Os testes novos (`OpenApiTest`) usam `@SpringBootTest` +
+   `@AutoConfigureMockMvc` com `ProductService` mockado (sem Mongo no ar).
+4. **Versão do springdoc.** A 3.2.0 (compilada contra o Boot 4.1.2) ainda arrasta o Jackson 2
+   (`com.fasterxml`, via swagger-core 2.2) junto do Jackson 3 do Boot. A 3.2.1 usa swagger-core 3.0 (só
+   Jackson 3) e corrige o DOMPurify do swagger-ui. É compilada contra o Boot 4.2, mas o site do springdoc
+   declara que roda no 4.1. Fora do BOM do Boot: a versão é fixada no `pom.xml`.
+
+### O que foi conferido e NÃO quebrou
+
+- Interceptors são `/api/**`, então `/swagger`, `/swagger-ui/**` e `/openapi/**` ficam livres sem exclusões.
+- Os Filters envolvem a UI (headers `X-Correlation-Id`/`X-Elapsed-Ms` nos assets), com `Content-Length`
+  correto. Efeito colateral: o `ContentCachingResponseWrapper` bufferiza o `swagger-ui-bundle.js` (1,7 MB).
+- 404 de recurso estático continua ProblemDetail. Trace inalterado.
+
+### Pegadinhas para o post
+
+- `/swagger` é um 302 para `/swagger-ui/index.html` (o smoke precisa do `curl -L`).
+- O `swagger-config` da UI fica pendurado no path do documento: `/openapi/v1.json/swagger-config`.
+- O `swagger-initializer.js` ainda cita a URL da petstore; o `configUrl` a sobrescreve.
+- O springdoc loga dois WARN no boot lembrando que está habilitado (intencional aqui).
+
+### Paridade para conferir no .NET
+
+- POST documentado com **201**, DELETE com **204** (no .NET: `[ProducesResponseType]`).
+- Respostas de erro (400/401/404/500) **não** estão documentadas no lado Java.
+- PUT documentado com 200; `security: ApiKey` só em POST/PUT/DELETE; sem `security` global.
+- Exemplos por propriedade; `price` sai como `199.9` (número JSON) no documento.
+- `/health`, `/api/pipeline/trace` e `/api/pipeline/boom` aparecem no documento; `/actuator/health` não.
+- Tags e `operationId` seguem o padrão de cada ferramenta (`product-controller`, `create`...).

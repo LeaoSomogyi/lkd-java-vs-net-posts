@@ -72,3 +72,37 @@ docker compose --profile perf run --rm k6
 - Compose do .NET publica a porta do Mongo (`${MONGO_PORT:-27017}`); o do Java não publica. Sem conflito.
 - Nomes de env da app diferem por idioma de config: `ConnectionStrings__MongoDb`/`App__ApiKey` (.NET) vs
   `MONGODB_URI`/`APP_API_KEY` (Java).
+
+## Swagger / OpenAPI (branch `feat/swagger`)
+
+Validado com .NET SDK 10.0.404 e Docker: `dotnet test` 29/29, smoke verde (incluindo `openapi` e `swagger ui`),
+assets do `/swagger` 200, imagem construída pelo mesmo Dockerfile (sem alterações), `docker compose down -v` no fim.
+Pacotes: `Microsoft.AspNetCore.OpenApi` 10.0.15 e `Swashbuckle.AspNetCore.SwaggerUI` 11.0.1.
+
+### O que quebrou ou saiu errado, e a correção (`Configuration/OpenApiExtensions.cs`)
+
+1. **`"security": [{}]`**: `new OpenApiSecuritySchemeReference("ApiKey")` sem o documento compila, não dá erro e
+   serializa um requisito VAZIO (o Authorize não enviaria a chave). O smoke não pega. Correção: passar
+   `context.Document`; o teste confere o conteúdo do requisito.
+2. **Números como `["integer","string"]` + `pattern`** (e `["null","number","string"]` no request): o gerador é fiel
+   ao `JsonNumberHandling.AllowReadingFromString` das opções web. Correção: schema transformer (só no documento).
+3. **POST e DELETE anunciando `200`**: o documento lê a assinatura, não o `CreatedAtAction`/`NoContent()`.
+   Correção: `[ProducesResponseType]` 201/204.
+4. **`text/plain`, `text/json`, `application/*+json`**: um media type por formatter do MVC. Correção: operation
+   transformer. Não usamos `[Produces]` porque ele altera o runtime, não só o documento.
+5. **`OpenApiSchema.Example` obsoleto** (CS0618) em Microsoft.OpenApi 2.x / OpenAPI 3.1: usado `Examples`.
+6. **Microsoft.OpenApi 2.x**: os modelos saíram de `Microsoft.OpenApi.Models` para `Microsoft.OpenApi`.
+7. **Versão do pacote**: a "estável mais recente" no nuget.org é a 11.0.0, que só tem target `net11.0`.
+   Ficamos na 10.0.15.
+
+### Notas
+
+- Não existe atributo nativo de exemplo (equivalente ao `@Schema(example)`): schema transformer ou XML doc
+  (`<example>` + `GenerateDocumentationFile`, que também levaria os comentários XML para o documento).
+- A UI exibe `199.9` no corpo de exemplo (número do JavaScript); o JSON do documento tem `199.90`.
+- `/swagger` responde 301 para `swagger/index.html`. A UI fica depois do correlation id e do timing no pipeline,
+  então também recebe os headers e o log; não passa pelo roteamento nem pelo MVC.
+- Authorize com a chave demo + Execute no `POST /api/products` devolveu 201 (conferido no navegador pela sessão
+  orquestradora, nos dois lados).
+- Avisos NU1902/NU1903 (`SharpCompress`, `Snappier`, transitivos do `MongoDB.Driver` 3.5.0): não vêm dos pacotes
+  do Swagger, mas valem revisão.
