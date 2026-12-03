@@ -5,7 +5,7 @@
 | **Java** | [lkd-middlewares-1-java](https://github.com/LeaoSomogyi/lkd-middlewares-1-java) — Spring Boot 4.1 / Java 25 |
 | **.NET** | [lkd-middlewares-1-net](https://github.com/LeaoSomogyi/lkd-middlewares-1-net) — ASP.NET Core 10 |
 | **Post** | [linkedin.md](linkedin.md) · carrossel: `carrossel.pdf` |
-| **Status** | ⏳ aguardando validação local (build, testes e k6) |
+| **Status** | ✅ CI verde (build, testes, Docker e smoke test) · ⏳ k6 local pendente |
 
 ## O problema
 
