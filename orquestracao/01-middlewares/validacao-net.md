@@ -106,3 +106,25 @@ Pacotes: `Microsoft.AspNetCore.OpenApi` 10.0.15 e `Swashbuckle.AspNetCore.Swagge
   orquestradora, nos dois lados).
 - Avisos NU1902/NU1903 (`SharpCompress`, `Snappier`, transitivos do `MongoDB.Driver` 3.5.0): não vêm dos pacotes
   do Swagger, mas valem revisão.
+
+## Dependências com vulnerabilidade (branch `feat/deps-seguranca`)
+
+`MongoDB.Driver` **3.5.0 → 3.14.1** (estável mais recente no nuget.org) em `Directory.Packages.props`. É a única
+mudança no repo e **diverge do pin da spec** (3.5.0).
+
+| Transitivo | Antes | Depois | Aviso resolvido |
+|---|---|---|---|
+| `Snappier` | 1.0.0 | 1.3.1 | NU1903, alta, GHSA-pggp-6c3x-2xmx |
+| `SharpCompress` | 0.30.1 | 0.48.1 | NU1902, moderada, GHSA-6c8g-7p36-r338 |
+
+- **Por que subir o driver, e não fixar os transitivos via CPM:** fixar exigiria ligar o transitive pinning (ou
+  referências diretas) e rodar o driver 3.5.0 com versões de compressão com que ele não foi publicado. Subir o driver
+  é uma linha e traz o conjunto que o próprio pacote declara.
+- Validado com .NET SDK 10.0.404 e Docker: `dotnet list package --vulnerable --include-transitive` sem pacotes
+  vulneráveis, build Release com 0 warnings, `dotnet test` 29/29, `docker compose up` + `scripts/smoke.sh` (8082)
+  verde, `docker compose down -v` no fim. Nenhuma mudança de código.
+- Os testes usam repositório fake, então o driver novo foi conferido contra o `mongo:8` real: POST/PUT/GET/DELETE,
+  tipos gravados (`ObjectId`, `Decimal128`, `ISODate`) e leitura de um documento com `_class` inserido via `mongosh`.
+  O app Java não foi executado nesta validação.
+- Os resultados de k6 em `posts/01-middlewares/perf/results/` **não foram medidos de novo** com o driver novo.
+- `spec.md` e `prompt-dev-net.md` ainda citam 3.5.0.
