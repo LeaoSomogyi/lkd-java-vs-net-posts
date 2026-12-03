@@ -27,9 +27,10 @@ Quando o primeiro terminar, compare a resposta dele com a spec e mande ao outro 
 - Teste de interoperabilidade: crie um produto pelo Java e leia pelo .NET, e vice-versa. Os JSONs devem bater.
 
 ## 4. Performance
-- `docker compose --profile perf run --rm k6-java`, depois `k6-net` (um de cada vez, nunca em paralelo).
-- Rode cada um 2x (a primeira é warmup). Guarde o summary da segunda em `posts/<pasta>/perf/results/`.
-- Preencha a tabela de performance em `posts/<pasta>/README.md` (req/s, p50, p95, p99) com data, máquina (`sysctl -n machdep.cpu.brand_string` no Mac) e versões.
+- 5 rodadas por stack, alternando a ordem (Java, .NET, .NET, Java...), um app de cada vez, `docker compose down -v` entre rodadas.
+- A rodada 1 de cada stack é warmup e não entra na conta.
+- Salve TODAS as rodadas: `posts/<pasta>/perf/results/summary-<stack>-run<N>.json`.
+- Preencha a tabela de performance em `posts/<pasta>/README.md` com a **mediana das rodadas 2 a 5** (req/s, p50, p95, p99) e a variação (mín–máx) do req/s e do p99, com data, máquina (`sysctl -n machdep.cpu.brand_string` no Mac) e versões.
 
 ## 5. Push
 - Push das branches `feat/<tema>`; espere o CI do GitHub Actions ficar verde (`gh run watch`).
