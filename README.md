@@ -11,7 +11,7 @@ lado a lado, para entender como cada uma resolve o problema.
 
 ## Como a série funciona
 
-- **Um post por semana** no LinkedIn, em formato carrossel.
+- **Dois posts por semana** no LinkedIn (terças e sextas), em formato carrossel.
 - **Dois repositórios por post**, com código rodável: `lkd-[tema]-[n]-java` e `lkd-[tema]-[n]-net`.
 - **Mesma arquitetura nos dois lados:** MVC + Repository, MongoDB compartilhado, Docker Compose pronto.
 - **Mesmo domínio em toda a série** (catálogo de produtos), para você focar no tema e não no negócio.
@@ -31,6 +31,14 @@ lado a lado, para entender como cada uma resolve o problema.
 | 6 | Validação e tratamento de erros | `lkd-validacao-erros-6-java` _(em breve)_ | `lkd-validacao-erros-6-net` _(em breve)_ | `posts/06-validacao-erros` |
 | 7 | Acesso a dados no MongoDB | `lkd-acesso-dados-7-java` _(em breve)_ | `lkd-acesso-dados-7-net` _(em breve)_ | `posts/07-acesso-dados` |
 | 8 | Concorrência (virtual threads x async/await) | `lkd-concorrencia-8-java` _(em breve)_ | `lkd-concorrencia-8-net` _(em breve)_ | `posts/08-concorrencia` |
+| 9 | Autenticação JWT (Spring Security Resource Server x JwtBearer) | `lkd-autenticacao-jwt-9-java` _(em breve)_ | `lkd-autenticacao-jwt-9-net` _(em breve)_ | `posts/09-autenticacao-jwt` |
+| 10 | Autorização (@PreAuthorize x policies e requirements) | `lkd-autorizacao-10-java` _(em breve)_ | `lkd-autorizacao-10-net` _(em breve)_ | `posts/10-autorizacao` |
+| 11 | Gestão de usuários (Spring Security + UserDetailsService x ASP.NET Core Identity) | `lkd-identidade-11-java` _(em breve)_ | `lkd-identidade-11-net` _(em breve)_ | `posts/11-identidade` |
+| 12 | Testes de integração (Testcontainers x WebApplicationFactory) | `lkd-testes-integracao-12-java` _(em breve)_ | `lkd-testes-integracao-12-net` _(em breve)_ | `posts/12-testes-integracao` |
+| 13 | Observabilidade (Micrometer x OpenTelemetry .NET) | `lkd-observabilidade-13-java` _(em breve)_ | `lkd-observabilidade-13-net` _(em breve)_ | `posts/13-observabilidade` |
+| 14 | Configuração e perfis (profiles x appsettings.{env}) | `lkd-configuracao-14-java` _(em breve)_ | `lkd-configuracao-14-net` _(em breve)_ | `posts/14-configuracao` |
+| 15 | Startup e imagem nativa (GraalVM x Native AOT) | `lkd-imagem-nativa-15-java` _(em breve)_ | `lkd-imagem-nativa-15-net` _(em breve)_ | `posts/15-imagem-nativa` |
+| 16 | HTTP clients e resiliência (@HttpExchange + Resilience4j x HttpClientFactory + Polly) | `lkd-http-clients-16-java` _(em breve)_ | `lkd-http-clients-16-net` _(em breve)_ | `posts/16-http-clients` |
 
 ## Rodando as duas stacks lado a lado
 
