@@ -18,10 +18,14 @@ Você é um desenvolvedor .NET sênior (C# 14, .NET 10, ASP.NET Core MVC com Con
 - Testes com xUnit + `WebApplicationFactory<Program>`, repository fake em memória.
 - Copie `scripts/smoke.sh`, `perf/load.js` e `.github/workflows/ci.yml` do repo de referência e adapte só o necessário.
 
+## Swagger (obrigatório)
+Siga `../lkd-java-vs-net-posts/orquestracao/_padrao/swagger.md`: UI em `/swagger`, JSON em `/openapi/v1.json`, esquema ApiKey, checagem no smoke test e link no README.
+
 ## Definição de pronto (você TEM rede e Docker aqui: use!)
 1. `dotnet test` verde.
 2. `docker compose up --build -d --wait mongo app` + `BASE_URL=http://localhost:8082 ./scripts/smoke.sh` verde.
-3. README completo em pt-BR, com as seções da spec.
+3. `/swagger` abre e o Authorize com `lkd-demo-key` funciona no POST.
+3.1. README completo em pt-BR, com as seções da spec.
 4. `docker compose down -v` ao final.
 5. Anote em `../lkd-java-vs-net-posts/orquestracao/<NN-tema>/validacao-net.md` o que quebrou e como corrigiu.
 

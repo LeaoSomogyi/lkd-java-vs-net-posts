@@ -49,6 +49,9 @@ Validação de entrada: name obrigatório, sku obrigatório, price > 0, stock >=
 Java: Bean Validation (`spring-boot-starter-validation`). .NET: DataAnnotations + `[ApiController]`.
 Id inválido (não ObjectId) → 404.
 
+## Swagger / OpenAPI
+Padrão da série: `orquestracao/_padrao/swagger.md` (UI em `/swagger`, JSON em `/openapi/v1.json`, esquema ApiKey). _Adicionado depois da primeira versão do post #1._
+
 ## O PIPELINE (o coração do post) — 4 peças, mesma ordem lógica
 1. **Correlation Id** — lê `X-Correlation-Id`; se ausente gera UUID; devolve no header de resposta; coloca no contexto de log.
    - Java: `OncePerRequestFilter` com `@Order(Ordered.HIGHEST_PRECEDENCE)`, MDC (`MDC.put("correlationId", ...)` e limpa no finally). Pattern de log com `%X{correlationId}`.

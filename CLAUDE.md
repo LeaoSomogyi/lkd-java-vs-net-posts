@@ -8,6 +8,7 @@ Cada post tem dois repositórios de código irmãos e uma pasta aqui.
 - Ficam clonados como **irmãos** deste repo (ex.: `~/Projects/lkd-middlewares-1-java`).
 - Java 25 + Spring Boot 4 (Spring MVC, Maven) | .NET 10 + ASP.NET Core MVC com Controllers (SEM Minimal API).
 - MVC + Repository, MongoDB compartilhado (banco `lkd`, coleção `products`), Docker Compose, mesmo `perf/load.js` (k6) e mesmo `scripts/smoke.sh` nos dois lados.
+- Swagger/OpenAPI obrigatório nos dois lados: UI em `/swagger`, JSON em `/openapi/v1.json`, esquema ApiKey (ver `orquestracao/_padrao/swagger.md`).
 - READMEs em pt-BR, caprichados (estrutura em `orquestracao/01-middlewares/spec.md`, seção README).
 - Objetivo da série: mostrar o ponto forte de cada stack, nunca eleger vencedor.
 
