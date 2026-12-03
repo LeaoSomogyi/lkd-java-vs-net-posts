@@ -24,10 +24,10 @@ O que mais me surpreendeu:
 
 Cada lado tem um ponto forte claro: o Spring entrega ~20 exceções do MVC já convertidas em ProblemDetail, e o ASP.NET deixa a ordem do pipeline explícita, linha a linha, no Program.cs.
 
-E a performance? Rodei o mesmo teste de carga (k6, 50 usuários simultâneos, 2 CPUs e 1 GB por app, configuração padrão):
+E a performance? Rodei o mesmo teste de carga (k6, 50 usuários simultâneos, 2 CPUs e 1 GB por app, configuração padrão, mediana de 4 rodadas após o warmup):
 
-📊 O Spring teve a menor mediana: 0,50 ms contra 0,88 ms.
-📊 O ASP.NET entregou 2,3x mais throughput (46 mil vs 20 mil req/s) e uma cauda bem mais curta (p99 de 3,5 ms vs 46 ms).
+📊 O Spring teve a menor mediana: 0,49 ms contra 0,89 ms.
+📊 O ASP.NET entregou 2,2x mais throughput (46 mil vs 21 mil req/s) e uma cauda bem mais curta (p99 de 3,7 ms vs 44 ms).
 
 Aquele p99 do Java me deixou curioso. Desconfio de modelo de threads e de heap padrão em container, mas isso merece um post só dele.
 

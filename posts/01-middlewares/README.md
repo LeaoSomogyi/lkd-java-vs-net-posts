@@ -104,8 +104,8 @@ Medido em 02/12/2026, mediana das rodadas 2 a 5 de cada stack (a 1ª é warmup),
 
 ### Lendo os números
 
-- **Mediana (p50):** o Spring foi mais rápido na requisição típica (0,50 ms vs 0,88 ms).
-- **Throughput e cauda:** o ASP.NET sustentou 2,3x mais requisições por segundo, e o p99 ficou em 3,5 ms contra 46 ms.
+- **Mediana (p50):** o Spring foi mais rápido na requisição típica (0,49 ms vs 0,89 ms).
+- **Throughput e cauda:** o ASP.NET sustentou 2,2x mais requisições por segundo, e o p99 ficou em 3,7 ms contra 44 ms.
 - **Os dois rodaram com a configuração padrão**, de propósito: o post é sobre pipeline, não sobre tuning.
 
 Hipóteses para a cauda do Java, ainda **não comprovadas** (ficam para um post futuro):
