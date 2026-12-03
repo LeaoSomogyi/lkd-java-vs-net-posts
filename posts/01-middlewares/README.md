@@ -97,10 +97,10 @@ Mesmo script k6 nos dois repos (`perf/load.js`): setup cria 50 produtos e depois
 
 | Stack | req/s | p50 | p95 | p99 |
 |---|---|---|---|---|
-| Spring Boot 4 | 20.020 | 0,50 ms | 4,63 ms | 46,09 ms |
-| ASP.NET Core 10 | 46.407 | 0,88 ms | 1,98 ms | 3,54 ms |
+| Spring Boot 4 | 20.727 | 0,49 ms | 4,58 ms | 44,27 ms |
+| ASP.NET Core 10 | 45.743 | 0,89 ms | 1,97 ms | 3,74 ms |
 
-Medido em 02/12/2026, 2ª rodada de cada stack (a 1ª é warmup), um de cada vez. Apple M5 (10 núcleos, 16 GB), macOS 27.2.1, Docker 29.9.3 (VM com ~8 GB). Spring Boot 4.1.2 / Java 25, ASP.NET Core 10.0.15, MongoDB 8.3.17, k6 2.4.0. Zero falhas nas duas. Summaries completos em [perf/results](perf/results/).
+Medido em 02/12/2026, mediana das rodadas 2 a 5 de cada stack (a 1ª é warmup), em containers, um de cada vez. Apple M5 (10 núcleos, 16 GB), macOS 27.2.1, Docker 29.9.3 (VM com ~8 GB). Spring Boot 4.1.2 / Java 25, ASP.NET Core 10.0.15, MongoDB 8.3.17, k6 2.4.0. Zero falhas nas duas. Summaries completos da 5ª rodada em [perf/results](perf/results/).
 
 ### Lendo os números
 
