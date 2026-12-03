@@ -1,6 +1,6 @@
 # Texto do post — LinkedIn #1
 
-> Anexar: `carrossel.pdf` (5 páginas). Antes de publicar, substituir os placeholders de performance no carrossel e no texto.
+> Anexar: `carrossel.pdf` (5 páginas), exportado do canvas de design.
 
 ---
 
@@ -24,7 +24,12 @@ O que mais me surpreendeu:
 
 Cada lado tem um ponto forte claro: o Spring entrega ~20 exceções do MVC já convertidas em ProblemDetail, e o ASP.NET deixa a ordem do pipeline explícita, linha a linha, no Program.cs.
 
-Performance (k6, 50 VUs, mesmos limites de CPU/memória): [RESULTADO]
+E a performance? Rodei o mesmo teste de carga (k6, 50 usuários simultâneos, 2 CPUs e 1 GB por app, configuração padrão):
+
+📊 O Spring teve a menor mediana: 0,50 ms contra 0,88 ms.
+📊 O ASP.NET entregou 2,3x mais throughput (46 mil vs 20 mil req/s) e uma cauda bem mais curta (p99 de 3,5 ms vs 46 ms).
+
+Aquele p99 do Java me deixou curioso. Desconfio de modelo de threads e de heap padrão em container, mas isso merece um post só dele.
 
 Código nos comentários 👇
 Próximo post: injeção de dependência. Qual tema você quer ver na série?

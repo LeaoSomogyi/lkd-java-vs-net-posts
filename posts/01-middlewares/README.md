@@ -102,6 +102,18 @@ Mesmo script k6 nos dois repos (`perf/load.js`): setup cria 50 produtos e depois
 
 Medido em 02/12/2026, 2ª rodada de cada stack (a 1ª é warmup), um de cada vez. Apple M5 (10 núcleos, 16 GB), macOS 27.2.1, Docker 29.9.3 (VM com ~8 GB). Spring Boot 4.1.2 / Java 25, ASP.NET Core 10.0.15, MongoDB 8.3.17, k6 2.4.0. Zero falhas nas duas. Summaries completos em [perf/results](perf/results/).
 
+### Lendo os números
+
+- **Mediana (p50):** o Spring foi mais rápido na requisição típica (0,50 ms vs 0,88 ms).
+- **Throughput e cauda:** o ASP.NET sustentou 2,3x mais requisições por segundo, e o p99 ficou em 3,5 ms contra 46 ms.
+- **Os dois rodaram com a configuração padrão**, de propósito: o post é sobre pipeline, não sobre tuning.
+
+Hipóteses para a cauda do Java, ainda **não comprovadas** (ficam para um post futuro):
+- Em container com 1 GB, a JVM usa por padrão ~25% da memória como heap máxima (~256 MB), o que pode aumentar a frequência de GC.
+- O Tomcat usa um pool de até 200 threads de plataforma disputando 2 CPUs; virtual threads (`spring.threads.virtual.enabled=true`) mudam esse modelo.
+- O `ContentCachingResponseWrapper` do filtro de timing bufferiza todo corpo de resposta em memória (mais alocação por requisição).
+- 30 segundos de carga é pouco para o JIT da JVM atingir o pico, mesmo com warmup.
+
 ## Como reproduzir
 
 ```bash
