@@ -24,13 +24,13 @@ lado a lado, para entender como cada uma resolve o problema.
 | # | Tema | Java (Spring Boot 4) | .NET (ASP.NET Core 10) | Material |
 |---|---|---|---|---|
 | 1 | Pipeline de middlewares | [lkd-middlewares-1-java](https://github.com/LeaoSomogyi/lkd-middlewares-1-java) | [lkd-middlewares-1-net](https://github.com/LeaoSomogyi/lkd-middlewares-1-net) | [posts/01-middlewares](posts/01-middlewares) |
-| 2 | Injeção de dependência | _em breve_ | _em breve_ | |
-| 3 | Serialização JSON (Jackson 3 x System.Text.Json x Newtonsoft) | _em breve_ | _em breve_ | |
-| 4 | Mapeamento de objetos (MapStruct x AutoMapper x Mapperly) | _em breve_ | _em breve_ | |
-| 5 | Build e dependências (Maven x NuGet) | _em breve_ | _em breve_ | |
-| 6 | Validação e tratamento de erros | _em breve_ | _em breve_ | |
-| 7 | Acesso a dados no MongoDB | _em breve_ | _em breve_ | |
-| 8 | Concorrência (virtual threads x async/await) | _em breve_ | _em breve_ | |
+| 2 | Injeção de dependência | `lkd-injecao-dependencia-2-java` _(em breve)_ | `lkd-injecao-dependencia-2-net` _(em breve)_ | `posts/02-injecao-dependencia` |
+| 3 | Serialização JSON (Jackson 3 x System.Text.Json x Newtonsoft) | `lkd-serializacao-json-3-java` _(em breve)_ | `lkd-serializacao-json-3-net` _(em breve)_ | `posts/03-serializacao-json` |
+| 4 | Mapeamento de objetos (MapStruct x AutoMapper x Mapperly) | `lkd-mapeamento-4-java` _(em breve)_ | `lkd-mapeamento-4-net` _(em breve)_ | `posts/04-mapeamento` |
+| 5 | Build e dependências (Maven x NuGet) | `lkd-build-dependencias-5-java` _(em breve)_ | `lkd-build-dependencias-5-net` _(em breve)_ | `posts/05-build-dependencias` |
+| 6 | Validação e tratamento de erros | `lkd-validacao-erros-6-java` _(em breve)_ | `lkd-validacao-erros-6-net` _(em breve)_ | `posts/06-validacao-erros` |
+| 7 | Acesso a dados no MongoDB | `lkd-acesso-dados-7-java` _(em breve)_ | `lkd-acesso-dados-7-net` _(em breve)_ | `posts/07-acesso-dados` |
+| 8 | Concorrência (virtual threads x async/await) | `lkd-concorrencia-8-java` _(em breve)_ | `lkd-concorrencia-8-net` _(em breve)_ | `posts/08-concorrencia` |
 
 ## Rodando as duas stacks lado a lado
 
