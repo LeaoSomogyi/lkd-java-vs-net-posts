@@ -15,6 +15,7 @@ lado a lado, para entender como cada uma resolve o problema.
 - **Dois repositórios por post**, com código rodável: `lkd-[tema]-[n]-java` e `lkd-[tema]-[n]-net`.
 - **Mesma arquitetura nos dois lados:** MVC + Repository, MongoDB compartilhado, Docker Compose pronto.
 - **Mesmo domínio em toda a série** (catálogo de produtos), para você focar no tema e não no negócio.
+- **Swagger nos dois lados** (`/swagger`), com a API key configurada no botão Authorize.
 - **Mesmo teste de carga (k6)** nos dois lados, com os mesmos limites de CPU e memória.
 - **Este repositório** reúne os artigos, os textos dos posts, os carrosséis e um `docker-compose.yml` que sobe as duas APIs ao mesmo tempo, apontando para o mesmo banco.
 
@@ -41,11 +42,13 @@ cd lkd-java-vs-net-posts
 docker compose up --build
 ```
 
-| Serviço | URL |
-|---|---|
-| Spring Boot 4 | http://localhost:8081 |
-| ASP.NET Core 10 | http://localhost:8082 |
-| MongoDB (banco `lkd`) | mongodb://localhost:27017 |
+| Serviço | API | Swagger |
+|---|---|---|
+| Spring Boot 4 | http://localhost:8081 | http://localhost:8081/swagger |
+| ASP.NET Core 10 | http://localhost:8082 | http://localhost:8082/swagger |
+| MongoDB (banco `lkd`) | mongodb://localhost:27017 | |
+
+No Swagger, clique em **Authorize** e informe `lkd-demo-key` para testar as rotas de escrita.
 
 As duas APIs gravam e leem a **mesma coleção**: crie um produto no Java e leia pelo .NET.
 

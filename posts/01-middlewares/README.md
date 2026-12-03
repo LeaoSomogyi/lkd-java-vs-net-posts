@@ -4,8 +4,9 @@
 |---|---|
 | **Java** | [lkd-middlewares-1-java](https://github.com/LeaoSomogyi/lkd-middlewares-1-java) — Spring Boot 4.1 / Java 25 |
 | **.NET** | [lkd-middlewares-1-net](https://github.com/LeaoSomogyi/lkd-middlewares-1-net) — ASP.NET Core 10 |
+| **Swagger** | Java: http://localhost:8081/swagger · .NET: http://localhost:8082/swagger (Authorize → `lkd-demo-key`) |
 | **Post** | [linkedin.md](linkedin.md) · carrossel: `carrossel.pdf` |
-| **Status** | ✅ CI verde (build, testes, Docker e smoke test) · ✅ validação e k6 local (02/12/2026) |
+| **Status** | ✅ CI verde (build, testes, Docker, smoke test e Swagger) · ✅ validação e k6 local (02/12/2026) |
 
 ## O problema
 
@@ -133,6 +134,7 @@ Os dois repos expõem a UI em `/swagger` e o documento em `/openapi/v1.json`, co
 ```bash
 # na raiz deste repositório
 docker compose up --build
+# Swagger: http://localhost:8081/swagger (Java) e http://localhost:8082/swagger (.NET)
 docker compose --profile perf run --rm k6-java
 docker compose --profile perf run --rm k6-net
 ```

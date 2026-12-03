@@ -42,4 +42,5 @@ Próximo post: injeção de dependência. Qual tema você quer ver na série?
 
 📦 Java: https://github.com/LeaoSomogyi/lkd-middlewares-1-java
 📦 .NET: https://github.com/LeaoSomogyi/lkd-middlewares-1-net
+🧪 Os dois têm Swagger em /swagger pra testar no navegador.
 📚 Série completa e docker-compose lado a lado: https://github.com/LeaoSomogyi/lkd-java-vs-net-posts
