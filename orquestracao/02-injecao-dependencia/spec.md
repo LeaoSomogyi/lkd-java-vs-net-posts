@@ -347,7 +347,7 @@ healthcheck + volume, app com `cpus: "2"` e `mem_limit: 1g`, serviço `k6` (`gra
 `user: root`, envs `BASE_URL=http://app:8080`, `API_KEY`, `STACK` (`spring-boot-4` | `aspnetcore-10`), `RESULTS_DIR=/perf/results`,
 volume `./perf:/perf`. Nome do projeto compose = nome do repo. Imagem `lkd-injecao-dependencia-2-<stack>:local`.
 O Docker build NÃO roda testes.
-No serviço `app`, passar a flag da peça 6 com default ligado: Java `APP_PRICING_BLACK_FRIDAY_ENABLED: ${APP_PRICING_BLACK_FRIDAY_ENABLED:-true}`; .NET `App__Pricing__BlackFriday__Enabled: ${BLACK_FRIDAY_ENABLED:-true}` (no README, o mesmo `BLACK_FRIDAY_ENABLED=false` nos dois composes; ajuste o Java para ler `${BLACK_FRIDAY_ENABLED:-true}` também, para o comando ser igual).
+No serviço `app`, passar a flag da peça 6 com default ligado, lendo a MESMA variável do host nos dois composes: Java `APP_PRICING_BLACK_FRIDAY_ENABLED: ${BLACK_FRIDAY_ENABLED:-true}`; .NET `App__Pricing__BlackFriday__Enabled: ${BLACK_FRIDAY_ENABLED:-true}`. Assim o comando do README é igual nos dois repos.
 
 ## CI (`.github/workflows/ci.yml`)
 Copiar do repo de referência e trocar só o necessário (no .NET: `Lkd.InjecaoDependencia.sln`). Jobs `build-test` e
