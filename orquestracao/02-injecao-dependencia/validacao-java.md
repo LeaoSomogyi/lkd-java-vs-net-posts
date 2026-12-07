@@ -125,3 +125,10 @@ byte contra a spec (script Python) e `bash -n scripts/smoke.sh` OK. `ci.yml` cop
   aparece como planejado. 17 registros no `/registrations`.
 - Não coberto pelo CI: o passo "Documento gravado no Mongo" imprime `[]` porque o smoke apaga o produto no fim.
   O formato do documento (sem `_class`, `price` Decimal128) e a interoperabilidade ficam para a validação local.
+
+## Validação local (07/12/2026)
+
+- Build local pelo compose do hub, os dois apps no mesmo Mongo; `smoke.sh` verde em `:8081` e `:8082`; `smoke.sh` e `load.js` idênticos.
+- Interoperabilidade nos dois sentidos: JSON do produto e cotações iguais. Documento no Mongo sem `_class`, `price` decimal128, `stock` int32, `createdAt` date.
+- `BLACK_FRIDAY_ENABLED=false` via env remove o bean `black-friday` (400 com `Available: clearance, regular.`, 16 registros): incerteza 13 resolvida.
+- k6: 5 rodadas por stack, resultados em `posts/02-injecao-dependencia/perf/results/`.

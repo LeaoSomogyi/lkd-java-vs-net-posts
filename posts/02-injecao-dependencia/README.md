@@ -6,7 +6,7 @@
 | **.NET** | [lkd-injecao-dependencia-2-net](https://github.com/LeaoSomogyi/lkd-injecao-dependencia-2-net) — ASP.NET Core 10 |
 | **Swagger** | Java: http://localhost:8081/swagger · .NET: http://localhost:8082/swagger (Authorize → `lkd-demo-key`) |
 | **Post** | [linkedin.md](linkedin.md) · carrossel: `carrossel.pdf` |
-| **Status** | ✅ CI verde (build, testes, Docker, smoke test e Swagger) · ⏳ validação local e k6 |
+| **Status** | ✅ CI verde (build, testes, Docker, smoke test e Swagger) · ✅ validação local e k6 (07/12/2026) |
 
 ## O problema
 
@@ -99,12 +99,17 @@ Mesmo script k6 nos dois repos ([`perf/load.js`](perf/load.js)): o setup cria 50
 
 > O objetivo é medir o **custo da resolução de dependências por requisição**, não fazer um benchmark definitivo entre as stacks.
 
-| Stack | req/s | p50 | p95 | p99 |
-|---|---|---|---|---|
-| Spring Boot 4.2 | _a preencher_ | _a preencher_ | _a preencher_ | _a preencher_ |
-| ASP.NET Core 10 | _a preencher_ | _a preencher_ | _a preencher_ | _a preencher_ |
+| Stack | req/s | p50 | p95 | p99 | req/s (mín–máx) | p99 (mín–máx) |
+|---|---|---|---|---|---|---|
+| Spring Boot 4.2 | 5.888 | 1,68 ms | 72,58 ms | 84,53 ms | 5.637–6.231 | 83,99–84,95 ms |
+| ASP.NET Core 10 | 45.546 | 0,78 ms | 2,01 ms | 5,08 ms | 44.975–46.038 | 4,23–5,54 ms |
 
-_(mediana das rodadas 2 a 5 de cada stack, preenchida após a validação local)_
+Medido em 07/12/2026, mediana das rodadas 2 a 5 de cada stack (a 1ª é warmup), em containers, um de cada vez, com volume do Mongo zerado entre rodadas. Apple M5 (10 núcleos, 16 GB), macOS 27.2.1, Docker 29.9.3 (VM com ~8 GB). Spring Boot 4.2.0 / Java 25.0.5, ASP.NET Core 10.0.15, MongoDB 8.3.17, k6 2.4.0. Notebook na tomada em todas as rodadas. Nenhum check falhou (o Java registrou 2 requisições com falha por rodada, fora dos checks). Todas as rodadas em [perf/results](perf/results/).
+
+### Lendo os números
+
+- O p95 alto do Java coincide com o **limite de 2 CPUs**: numa rodada de diagnóstico, o container Java foi estrangulado (throttling) em 314 de 324 períodos, somando cerca de 120 s de espera entre as threads; o .NET, em 230 de 307 períodos, somando cerca de 10 s.
+- Um profile (JFR) do app Java mostra a resolução de dependências em cerca de **7% das amostras de CPU**; o acesso ao Mongo (Spring Data + driver) pesa bem mais. Estes números não medem "o custo da DI" isolado.
 
 ## Como reproduzir
 

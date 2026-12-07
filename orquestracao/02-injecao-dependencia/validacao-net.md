@@ -115,3 +115,10 @@ build Release com 0 warnings, `dotnet test` 61/61, Docker Compose + `smoke.sh` v
 - Não coberto pelo CI: o passo "Documento gravado no Mongo" imprime `[]` porque o smoke apaga o produto no fim.
   O formato do documento e a interoperabilidade Java ↔ .NET ficam para a validação local (skill `lkd-post`, passo 3).
 
+
+## Validação local (07/12/2026)
+
+- Build local pelo compose do hub, os dois apps no mesmo Mongo; `smoke.sh` verde em `:8081` e `:8082`; `smoke.sh` e `load.js` idênticos.
+- Interoperabilidade nos dois sentidos: JSON do produto e cotações iguais. Documento no Mongo sem `_class`, `price` decimal128, `stock` int32, `createdAt` date.
+- `BLACK_FRIDAY_ENABLED=false` via env remove a política `black-friday` (400 com `Available: clearance, regular.`, 15 registros).
+- k6: 5 rodadas por stack, resultados em `posts/02-injecao-dependencia/perf/results/`.
