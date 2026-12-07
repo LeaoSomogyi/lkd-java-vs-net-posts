@@ -31,12 +31,13 @@ Os dois frameworks têm um container de DI no centro, mas com filosofias opostas
 registro, o container **valida o grafo no startup** e o que não existe nele (decorator, por exemplo) você
 monta à mão.
 
-O post mostra 5 coisas, cada uma com um endpoint que deixa o comportamento VISÍVEL:
+O post mostra 6 coisas, cada uma com um endpoint que deixa o comportamento VISÍVEL:
 1. **Lifetimes** (singleton / scoped / transient ↔ singleton / request / prototype) e a **dependência cativa**.
 2. **Serviço por requisição** (`RequestContext` com o correlation id) consumido por peças singleton.
 3. **Várias implementações da mesma interface** (políticas de preço): `Map<String,T>` + `@Qualifier` ↔ keyed services + `[FromKeyedServices]`.
 4. **Decorator** de repository: `@Primary` + `@Qualifier` ↔ registro por factory (sem Scrutor).
 5. **Registro programático e introspecção do container**: `BeanRegistrar` (novo no Spring 7) ↔ extension methods `AddXxx()` em `IServiceCollection`; e `ValidateOnBuild`/`ValidateScopes` ↔ falha no refresh do contexto.
+6. **Registro condicional por configuração**: `@ConditionalOnProperty` (declarativo, avaliado pelo Spring no refresh do contexto) ↔ `if` na configuração dentro do `Program.cs`/extension method (o .NET não tem equivalente pronto). Bônus: `@ConditionalOnMissingBean` ↔ `TryAdd*`.
 
 ## Domínio (reutilizado em toda a série)
 Catálogo de produtos. Banco `lkd`, coleção `products`, documento IDÊNTICO ao do post 1:
@@ -193,15 +194,19 @@ Três implementações, todas **singleton**, identificadas por **chave**:
 | `black-friday` | `BlackFridayPricingPolicy` | 30 |
 | `clearance` | `ClearancePricingPolicy` | 50 |
 
-- Java: as três classes **sem** `@Component`; registradas por um `PricingPoliciesRegistrar implements BeanRegistrar`
+- Java: `regular` e `clearance` **sem** `@Component`, registradas por um `PricingPoliciesRegistrar implements BeanRegistrar`
   (Spring Framework 7: `org.springframework.beans.factory.BeanRegistrar`, método
-  `register(BeanRegistry registry, Environment env)`, com `registry.registerBean("black-friday", BlackFridayPricingPolicy.class)`),
+  `register(BeanRegistry registry, Environment env)`, com `registry.registerBean("clearance", ClearancePricingPolicy.class)`),
   importado com `@Import(PricingPoliciesRegistrar.class)` numa `@Configuration` (`PricingConfig`). O nome do
   bean É a chave. O `PricingService` recebe `Map<String, PricingPolicy>` (o Spring injeta nome → bean) e
   `@Qualifier("regular") PricingPolicy defaultPolicy`.
+  **`black-friday` é condicional (peça 6):** fica FORA do registrar, como `@Component("black-friday")` +
+  `@ConditionalOnProperty`. Assim o post mostra os dois jeitos de registrar no Spring 7 lado a lado.
 - .NET: extension method `AddPricingPolicies(this IServiceCollection)` em `Pricing/PricingServiceCollectionExtensions.cs`
-  com `services.AddKeyedSingleton<IPricingPolicy, BlackFridayPricingPolicy>("black-friday")` etc. A lista de
-  chaves fica numa constante `PricingPolicyKeys.All` (usada no registro e na mensagem de erro). O `PricingService`
+  com `services.AddKeyedSingleton<IPricingPolicy, RegularPricingPolicy>("regular")` etc. (`black-friday` só se a
+  configuração ligar, ver peça 6). As chaves **efetivamente registradas** ficam num singleton `PricingCatalog`
+  (lista montada pelo próprio `AddPricingPolicies` e usada na mensagem de erro); nada de constante fixa, porque
+  a lista muda com a configuração. O `PricingService`
   recebe `[FromKeyedServices("regular")] IPricingPolicy defaultPolicy` e `IServiceProvider` (para
   `GetKeyedService<IPricingPolicy>(key)`, que devolve `null` para chave inexistente). NÃO usar
   `KeyedService.AnyKey` (comportamento mudou no .NET 10; fica como nota no README).
@@ -211,7 +216,8 @@ Regras:
 - `policy` ausente ou vazio → `regular` (via a dependência qualificada/keyed `defaultPolicy`).
 - Ordem: valida a política ANTES de buscar o produto. Política desconhecida → **400** ProblemDetails:
   title `"Unknown pricing policy"`, detail `"Pricing policy '<chave>' does not exist. Available: black-friday, clearance, regular."`
-  (chaves em ordem alfabética, separadas por `", "`), type rfc9110 15.5.1, com `correlationId`. Sem `errors`.
+  (chaves **registradas**, em ordem alfabética, separadas por `", "`; com black-friday desligada fica
+  `Available: clearance, regular.`; Java usa as chaves do `Map`, .NET o `PricingCatalog`), type rfc9110 15.5.1, com `correlationId`. Sem `errors`.
 - Produto inexistente → 404 igual ao CRUD.
 - `finalPrice = round(basePrice * (100 - discountPercent) / 100, 2)` com arredondamento HALF_UP
   (Java `RoundingMode.HALF_UP`, .NET `MidpointRounding.AwayFromZero`).
@@ -278,6 +284,44 @@ Validação do container (sempre ligada, não só em Development):
   (`BeanCurrentlyInCreationException` na causa) e (b) prototype injetado em singleton é o mesmo objeto entre dois
   `getBean` do singleton (a cativa).
 
+### Peça 6 — Registro condicional por configuração (`@ConditionalOnProperty` ↔ `if` no registro)
+A política `black-friday` só existe no container quando a configuração liga a campanha:
+
+| | Java | .NET |
+|---|---|---|
+| Chave de config | `app.pricing.black-friday.enabled` | `App:Pricing:BlackFriday:Enabled` |
+| Env no Docker | `APP_PRICING_BLACK_FRIDAY_ENABLED` | `App__Pricing__BlackFriday__Enabled` |
+| Valor no `application.yml` / `appsettings.json` | `true` | `true` |
+| Se a chave não existir | **desligada** | **desligada** |
+
+- Java: `BlackFridayPricingPolicy` com `@Component("black-friday")` e
+  `@ConditionalOnProperty(prefix = "app.pricing.black-friday", name = "enabled", havingValue = "true")`
+  (sem `matchIfMissing`, ou seja, desligada se faltar). Pacote: `org.springframework.boot.autoconfigure.condition`.
+  Comentário no código: a condição é avaliada pelo Spring no refresh do contexto, **antes** de criar o bean; o bean
+  simplesmente não existe (não é um `if` dentro do bean).
+- .NET: dentro de `AddPricingPolicies(this IServiceCollection services, IConfiguration configuration)`:
+  `if (configuration.GetValue("App:Pricing:BlackFriday:Enabled", false)) { services.AddKeyedSingleton<IPricingPolicy, BlackFridayPricingPolicy>("black-friday"); }`.
+  Comentário no código: não existe atributo de registro condicional no container padrão; o "condicional" é C#
+  comum, avaliado uma vez na montagem do `IServiceCollection`. Citar no README que `Microsoft.FeatureManagement`
+  existe, mas resolve outro problema (feature flag em runtime, com o serviço sempre registrado).
+- Efeito observável (igual nos dois): com a flag desligada, `?policy=black-friday` → **400** com
+  `Available: clearance, regular.`, e `black-friday` some do `/api/di/registrations`. Com a flag ligada (padrão
+  do compose e do smoke), tudo como na peça 3.
+- O README mostra o "liga/desliga" com o compose:
+  `BLACK_FRIDAY_ENABLED=false docker compose up -d app` (o mesmo comando nos dois repos; o compose traduz para
+  a chave de cada stack).
+- Bônus (só README e um teste, sem endpoint): `@ConditionalOnMissingBean` ↔ `TryAddSingleton`. Use no relógio da
+  aplicação: Java `@Bean @ConditionalOnMissingBean Clock clock() { return Clock.systemUTC(); }`; .NET
+  `services.TryAddSingleton(TimeProvider.System)`. O `ProductService` usa esse relógio no `createdAt`, e os testes
+  registram um relógio fixo que "ganha" do padrão. É o padrão que as auto-configurations do Spring usam em todo lugar
+  e que as bibliotecas .NET usam com `TryAdd*`.
+
+**Diferença que é conteúdo (pegadinha de teste no .NET):** como o `if` roda no `Program.cs`, a configuração
+precisa existir ANTES do registro. No `WebApplicationFactory`, use `builder.UseSetting("App:Pricing:BlackFriday:Enabled", "false")`
+(ou variável de ambiente), e não `ConfigureAppConfiguration`, que pode ser aplicado tarde demais para um valor lido
+durante o registro dos serviços. Se o `ConfigureAppConfiguration` funcionar, documente no validacao-net.md. No
+Java, o `ApplicationContextRunner().withPropertyValues(...)` resolve de forma declarativa.
+
 ## Swagger / OpenAPI
 Padrão da série: `orquestracao/_padrao/swagger.md` (UI em `/swagger`, JSON em `/openapi/v1.json`, esquema `ApiKey`
 só nas operações de escrita, exemplos `Teclado`/`KB-001`/`199.90`/`10`). Lições do post 1 que JÁ devem vir aplicadas:
@@ -293,6 +337,7 @@ só nas operações de escrita, exemplos `Teclado`/`KB-001`/`199.90`/`10`). Liç
 - Mongo: Java `spring.mongodb.uri=${MONGODB_URI:mongodb://localhost:27017/lkd}` (Boot 4: `spring.mongodb.*`).
   .NET: `ConnectionStrings:MongoDb` (env `ConnectionStrings__MongoDb`), `Mongo:Database=lkd`.
 - API key: Java `app.api-key=${APP_API_KEY:lkd-demo-key}`; .NET `App:ApiKey` (env `App__ApiKey`).
+- Black Friday (peça 6): Java `app.pricing.black-friday.enabled: true`; .NET `"App": { "Pricing": { "BlackFriday": { "Enabled": true } } }`.
 - Porta interna 8080 nos dois containers. Externas: Java 8081, .NET 8082.
 - Logs: incluir o correlation id (Java `%X{correlationId}` via MDC no `CorrelationIdFilter`; .NET `BeginScope` + `IncludeScopes`).
 
@@ -302,6 +347,7 @@ healthcheck + volume, app com `cpus: "2"` e `mem_limit: 1g`, serviço `k6` (`gra
 `user: root`, envs `BASE_URL=http://app:8080`, `API_KEY`, `STACK` (`spring-boot-4` | `aspnetcore-10`), `RESULTS_DIR=/perf/results`,
 volume `./perf:/perf`. Nome do projeto compose = nome do repo. Imagem `lkd-injecao-dependencia-2-<stack>:local`.
 O Docker build NÃO roda testes.
+No serviço `app`, passar a flag da peça 6 com default ligado: Java `APP_PRICING_BLACK_FRIDAY_ENABLED: ${APP_PRICING_BLACK_FRIDAY_ENABLED:-true}`; .NET `App__Pricing__BlackFriday__Enabled: ${BLACK_FRIDAY_ENABLED:-true}` (no README, o mesmo `BLACK_FRIDAY_ENABLED=false` nos dois composes; ajuste o Java para ler `${BLACK_FRIDAY_ENABLED:-true}` também, para o comando ser igual).
 
 ## CI (`.github/workflows/ci.yml`)
 Copiar do repo de referência e trocar só o necessário (no .NET: `Lkd.InjecaoDependencia.sln`). Jobs `build-test` e
@@ -552,14 +598,18 @@ Criar `perf/results/.gitkeep`.
   entre duas requisições MockMvc; transient no controller NÃO muda — a cativa), `RequestContext` recebendo o header,
   `/price` (30% → 139.93, padrão regular, 400 com a mensagem exata), `/decorator` (cadeia e contagem),
   `/registrations` (tem os 3 lifetimes e o nome `black-friday`), OpenAPI. Mais o `ApplicationContextRunner`
-  da peça 5. Surefire com `-XX:+EnableDynamicAgentLoading`.
+  da peça 5, e mais dois com `ApplicationContextRunner` para a peça 6: com
+  `app.pricing.black-friday.enabled=false` (e sem a propriedade) não existe bean `black-friday`; com `true`, existe.
+  E um teste do bônus: um `Clock` de teste faz o `@ConditionalOnMissingBean` recuar. Surefire com `-XX:+EnableDynamicAgentLoading`.
 - .NET: xUnit + `WebApplicationFactory<Program>` com o repository Mongo substituído por um fake em memória
   **por baixo do decorator** (o decorator continua na cadeia; nos testes o `chain` esperado é
   `["CountingProductRepository","InMemoryProductRepository"]`; o smoke, com Mongo real, confere
   `MongoProductRepository`). Para isso, o decorator pode depender de um tipo intermediário (ex.: registrar
   o inner como `IProductStore` ou resolver um `Func<IProductRepository>` interno); escolha e documente.
   Java faz o mesmo com `@MockitoBean`/bean de teste com nome `mongoProductRepository`. Testes equivalentes aos do Java (transient no controller MUDA entre requisições), mais o
-  teste de `ValidateScopes`/`ValidateOnBuild` da peça 5 e um teste provando que um `IMongoClient` não é necessário
+  teste de `ValidateScopes`/`ValidateOnBuild` da peça 5, uma factory com `UseSetting("App:Pricing:BlackFriday:Enabled", "false")`
+  provando o 400 com `Available: clearance, regular.` e a ausência no `/registrations`, um teste do `TryAddSingleton`
+  (relógio fixo registrado antes ganha do `TimeProvider.System`) e um teste provando que um `IMongoClient` não é necessário
   para subir a factory.
 - Nenhum teste depende de Mongo real (o CI cobre o Mongo no job `docker-smoke`).
 
@@ -575,7 +625,9 @@ Criar `perf/results/.gitkeep`.
 6. Pegadinhas (ver lista abaixo, as do seu lado).
 7. Lado a lado com a outra stack: tabela de equivalências (singleton/scoped/transient ↔ singleton/request/prototype;
    `@Qualifier`/`Map<String,T>` ↔ keyed services; `ObjectProvider` ↔ `IServiceProvider`/`Func<T>`; `@Primary` ↔
-   "último registro vence"; `BeanRegistrar`/`@Bean` ↔ `AddXxx()`; refresh do contexto ↔ `ValidateOnBuild`).
+   "último registro vence"; `BeanRegistrar`/`@Bean` ↔ `AddXxx()`; refresh do contexto ↔ `ValidateOnBuild`; `@ConditionalOnProperty` ↔ `if (config...)` no registro;
+   `@ConditionalOnMissingBean` ↔ `TryAdd*`; `@Profile` ↔ `builder.Environment.IsDevelopment()`). Uma seção curta
+   "O que o .NET não tem pronto (e tudo bem)" sobre o registro condicional.
 8. Testes: `mvn verify` / `dotnet test`.
 9. Performance: como rodar o k6 e interpretar; seção "Resultados" com `_(preenchido após a validação local)_`.
 10. Estrutura de pastas (tree). 11. Licença MIT (LICENSE, © 2026 Leão Somogyi). `.gitignore` adequado.
@@ -589,7 +641,10 @@ Java:
    assinatura `register(BeanRegistry, Environment)`. Se não compilar, plano B: `@Bean("black-friday")` em `PricingConfig` e documentar.
 5. **Dois beans do mesmo tipo** sem `@Primary`/`@Qualifier` → `NoUniqueBeanDefinitionException` no startup. O decorator depende de `@Primary`.
 6. `@WebMvcTest` não carrega o springdoc (lição do post 1); `@MockBean` não existe mais (use `@MockitoBean`).
-7. springdoc deduz 200 para POST/DELETE (lição do post 1): `@ApiResponse` 201/204.
+7. **`@ConditionalOnProperty` sem `matchIfMissing`**: propriedade ausente = bean ausente. Com `havingValue = "true"`,
+   valor `"false"` ou qualquer outro também desliga. Conferir que o `Map<String, PricingPolicy>` e o `@Qualifier("regular")`
+   continuam funcionando com o bean ausente.
+8. springdoc deduz 200 para POST/DELETE (lição do post 1): `@ApiResponse` 201/204.
 
 .NET:
 1. **Scoped no construtor de middleware** → erro no startup com `ValidateScopes`; use parâmetro do `InvokeAsync`.
@@ -598,7 +653,9 @@ Java:
 4. **Keyed services não aparecem em `IEnumerable<T>` sem chave**, e `KeyedService.AnyKey` mudou de comportamento no .NET 10.
 5. **Sem decorator nativo**: factory à mão (ou Scrutor). Factory esconde o `ImplementationType` (impacta o `/registrations`).
 6. Ambiguidade `FirstOrDefaultAsync`/`ToListAsync` com `System.Linq.AsyncEnumerable` do .NET 10 (incerteza do post 1; se surgir, chamar o método de extensão do driver explicitamente).
-7. OpenAPI (lições do post 1): `OpenApiSecuritySchemeReference` com `context.Document`, números `["integer","string"]`, `[ProducesResponseType]` 201/204, `Examples` em vez de `Example`, modelos em `Microsoft.OpenApi` (2.x).
+7. **Config lida no registro**: o `if` do `AddPricingPolicies` lê `IConfiguration` na montagem; no teste use
+   `UseSetting` (ver peça 6). Não ler `IOptions<T>` aqui: ainda não existe provider.
+8. OpenAPI (lições do post 1): `OpenApiSecuritySchemeReference` com `context.Document`, números `["integer","string"]`, `[ProducesResponseType]` 201/204, `Examples` em vez de `Example`, modelos em `Microsoft.OpenApi` (2.x).
 
 Paridade (o orquestrador confere):
 - `smoke.sh` e `load.js` byte a byte iguais (copiar desta spec).
