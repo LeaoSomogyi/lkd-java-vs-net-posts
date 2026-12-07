@@ -25,7 +25,7 @@ lado a lado, para entender como cada uma resolve o problema.
 |---|---|---|---|---|
 | 1 | Pipeline de middlewares | [lkd-middlewares-1-java](https://github.com/LeaoSomogyi/lkd-middlewares-1-java) | [lkd-middlewares-1-net](https://github.com/LeaoSomogyi/lkd-middlewares-1-net) | [posts/01-middlewares](posts/01-middlewares) |
 | 2 | Injeção de dependência | [lkd-injecao-dependencia-2-java](https://github.com/LeaoSomogyi/lkd-injecao-dependencia-2-java) | [lkd-injecao-dependencia-2-net](https://github.com/LeaoSomogyi/lkd-injecao-dependencia-2-net) | [posts/02-injecao-dependencia](posts/02-injecao-dependencia) |
-| 3 | Serialização JSON (Jackson 3 x System.Text.Json x Newtonsoft) | `lkd-serializacao-json-3-java` _(em breve)_ | `lkd-serializacao-json-3-net` _(em breve)_ | `posts/03-serializacao-json` |
+| 3 | Serialização JSON (Jackson 3 x System.Text.Json) | `lkd-serializacao-json-3-java` _(em breve)_ | `lkd-serializacao-json-3-net` _(em breve)_ | `posts/03-serializacao-json` |
 | 4 | Mapeamento de objetos (MapStruct x AutoMapper x Mapperly) | `lkd-mapeamento-4-java` _(em breve)_ | `lkd-mapeamento-4-net` _(em breve)_ | `posts/04-mapeamento` |
 | 5 | Build e dependências (Maven x NuGet) | `lkd-build-dependencias-5-java` _(em breve)_ | `lkd-build-dependencias-5-net` _(em breve)_ | `posts/05-build-dependencias` |
 | 6 | Validação e tratamento de erros | `lkd-validacao-erros-6-java` _(em breve)_ | `lkd-validacao-erros-6-net` _(em breve)_ | `posts/06-validacao-erros` |
