@@ -1,0 +1,119 @@
+# Post #2 — Injeção de dependência
+
+| | |
+|---|---|
+| **Java** | [lkd-injecao-dependencia-2-java](https://github.com/LeaoSomogyi/lkd-injecao-dependencia-2-java) — Spring Boot 4.2 / Java 25 |
+| **.NET** | [lkd-injecao-dependencia-2-net](https://github.com/LeaoSomogyi/lkd-injecao-dependencia-2-net) — ASP.NET Core 10 |
+| **Swagger** | Java: http://localhost:8081/swagger · .NET: http://localhost:8082/swagger (Authorize → `lkd-demo-key`) |
+| **Post** | [linkedin.md](linkedin.md) · carrossel: `carrossel.pdf` |
+| **Status** | ✅ CI verde (build, testes, Docker, smoke test e Swagger) · ⏳ validação local e k6 |
+
+## O problema
+
+Os dois frameworks têm um container de DI no centro, mas com filosofias opostas:
+
+- **Spring:** todo bean tem **nome**, o padrão é **singleton** e o container resolve "magias" por você (proxy de escopo, `Map<String, T>`, `ObjectProvider`, `@ConditionalOnProperty`).
+- **ASP.NET Core:** o container é **mínimo e explícito**. Você escolhe o lifetime em cada registro, o container **valida o grafo no startup**, e o que não existe nele (decorator, registro condicional) você escreve em C#.
+
+Para enxergar a diferença, os dois repos expõem endpoints que mostram o container funcionando: `/api/di/lifetimes`, `/api/di/decorator` e `/api/di/registrations`, além de `/api/products/{id}/price?policy=...`.
+
+## As 6 peças lado a lado
+
+| Peça | Spring Boot 4.2 | ASP.NET Core 10 |
+|---|---|---|
+| 1. Lifetimes | singleton / `@RequestScope` / prototype | `AddSingleton` / `AddScoped` / `AddTransient` |
+| 2. Serviço por requisição (`RequestContext`) | `@RequestScope`, injetado por construtor até em singleton (chega um proxy CGLIB) | `AddScoped`, recebido no `InvokeAsync` do middleware (method injection) |
+| 3. Várias implementações por chave | `Map<String, PricingPolicy>` + `@Qualifier("regular")` | keyed services + `[FromKeyedServices("regular")]` |
+| 4. Decorator do repository | `@Bean @Primary` + `@Qualifier("mongoProductRepository")` | factory no registro (sem Scrutor) |
+| 5. Registro programático e validação | `BeanRegistrar` (novo no Spring 7) e falha no refresh do contexto | extension methods `AddXxx()` e `ValidateScopes` + `ValidateOnBuild` |
+| 6. Registro condicional por configuração | `@ConditionalOnProperty` | `if (configuration.GetValue(...))` no registro |
+| Bônus | `@ConditionalOnMissingBean` | `TryAddSingleton` |
+
+## O coração do post: a dependência cativa
+
+O `GET /api/di/lifetimes` mostra o id de três "sondas" (singleton, scoped e transient), vistas pelo controller e por um service. Duas chamadas seguidas, no CI:
+
+```jsonc
+// Spring Boot 4.2: transient.controller NÃO muda entre requisições
+"transient": { "controller": "a5b74a0b", ... }   // 1ª chamada
+"transient": { "controller": "a5b74a0b", ... }   // 2ª chamada
+
+// ASP.NET Core 10: muda a cada requisição
+"transient": { "controller": "bf0c11d5", ... }   // 1ª chamada
+"transient": { "controller": "adec8598", ... }   // 2ª chamada
+```
+
+- **No Spring**, o controller é singleton. Um bean prototype injetado nele é criado **uma vez**, na injeção, e fica preso lá para sempre: é uma **dependência cativa**, e o Spring não avisa. A saída certa é pedir um novo a cada uso com `ObjectProvider<T>` (ou `@Lookup`).
+- **No ASP.NET**, o controller é criado a cada requisição, então o transient também é novo a cada requisição. E se você tentar injetar um **scoped** num **singleton**, o `ValidateScopes` derruba a aplicação no startup.
+- O `@RequestScope` do Spring não sofre disso: o singleton recebe um **proxy** que resolve o alvo da requisição corrente. Por isso o `scoped` muda a cada chamada nos dois lados.
+
+## O que um lado tem pronto e o outro precisa codar à mão
+
+| Recurso | Tem pronto | No outro lado, à mão | Onde fica observável |
+|---|---|---|---|
+| Registro condicional por configuração | **Spring:** `@ConditionalOnProperty` | **.NET:** `if` na configuração dentro do `AddPricingPolicies` | `BLACK_FRIDAY_ENABLED=false docker compose up -d app` → `?policy=black-friday` vira 400 e some do `/api/di/registrations` |
+| Decorator | **Spring:** `@Primary` + `@Qualifier` | **.NET:** factory de 4 linhas no registro (ou Scrutor) | `/api/di/decorator` → `["CountingProductRepository","MongoProductRepository"]` |
+| Detecção da dependência cativa no startup | **.NET:** `ValidateScopes` + `ValidateOnBuild` | **Spring:** um `CaptiveDependencyDetector` de ~60 linhas, em teste, que percorre o container | testes nos dois repos |
+
+Nenhum dos dois lados está "faltando" algo: são escolhas de design. O Spring aposta em anotações avaliadas pelo container. O .NET aposta em C# comum, que você lê de cima para baixo no `Program.cs` e depura com breakpoint. Cada repo tem uma seção **"O que o <stack> não tem pronto (e tudo bem)"**.
+
+## Pegadinhas que só aparecem rodando
+
+### 1. Filtro do Spring escrevendo num bean `@RequestScope`
+
+O `CorrelationIdFilter` preenche o `RequestContext`. Se ele rodar **antes** do `RequestContextFilter` do Boot (order -105), o escopo de request ainda não existe e o proxy lança `ScopeNotActiveException`. No post 1 o filtro tinha a maior precedência; aqui virou `@Order(0)`. E os testes com MockMvc **não pegam** o erro, porque o MockMvc já publica a requisição antes da cadeia de filtros. Só o Tomcat de verdade (smoke no Docker) prova.
+
+### 2. Scoped no construtor de middleware no ASP.NET
+
+Middleware convencional é singleton. Com `ValidateScopes`, um scoped no construtor derruba a aplicação no startup. Sem a validação, é pior: todas as requisições compartilham o mesmo `RequestContext`, em silêncio. A saída é receber o scoped como parâmetro do `InvokeAsync`. O mesmo vale para o `IExceptionHandler`, que também é singleton: ele usa `httpContext.RequestServices`.
+
+### 3. A factory esconde a implementação no .NET
+
+Com decorator por factory, o `ServiceDescriptor` não sabe mais qual é a classe concreta (`ImplementationType` é null). E ler `ImplementationType` de um registro **keyed** lança exceção: quem inspeciona o container precisa das propriedades `Keyed*`. No Spring, `beanFactory.getType(name)` sempre responde, e todo bean tem nome.
+
+### 4. Keyed services são invisíveis para quem pede sem chave
+
+No Spring, o `Map<String, PricingPolicy>` já entrega a lista de políticas registradas, e a black-friday desligada simplesmente não está no mapa. No .NET, keyed services não aparecem num `IEnumerable<IPricingPolicy>` sem chave, então a lista de chaves registradas (usada na mensagem de erro) é montada à mão, num `PricingCatalog`.
+
+### 5. Configuração lida durante o registro
+
+O `if` do .NET lê a configuração enquanto o container está sendo montado. No teste, a configuração tem de chegar antes: `builder.UseSetting(...)` no `WebApplicationFactory`. No Spring, o `ApplicationContextRunner().withPropertyValues(...)` resolve de forma declarativa.
+
+## Pontos fortes de cada lado
+
+**Spring Boot 4.2**
+- `@RequestScope` com proxy permite usar dados da requisição em qualquer singleton, sem mudar o desenho.
+- Nome do bean vira chave: `Map<String, T>` e `@Qualifier` saem de graça.
+- `@ConditionalOnProperty` e `@ConditionalOnMissingBean` são o mesmo mecanismo que as auto-configurations do próprio Boot usam.
+- `BeanRegistrar` (Spring 7) traz registro programático sem precisar de `@Bean` por classe.
+
+**ASP.NET Core 10**
+- O lifetime é explícito em cada registro, e o grafo inteiro fica visível no `Program.cs`.
+- `ValidateScopes` + `ValidateOnBuild` pegam a dependência cativa (scoped em singleton) no startup, antes da primeira requisição.
+- O controller nasce a cada requisição, o que elimina a classe de bug do prototype preso em singleton.
+- Condicionais e decorators são C# comum: fáceis de ler, testar e depurar.
+
+## Performance
+
+Mesmo script k6 nos dois repos ([`perf/load.js`](perf/load.js)): o setup cria 50 produtos e depois roda 50 VUs por 30s em três endpoints, por iteração: `GET /api/products/{id}` (passa pelo decorator), `GET /api/products/{id}/price?policy=...` (resolve a política por chave) e `GET /api/di/lifetimes` (cria sondas scoped e transient a cada chamada). Cada app tem 2 CPUs e 1 GB.
+
+> O objetivo é medir o **custo da resolução de dependências por requisição**, não fazer um benchmark definitivo entre as stacks.
+
+| Stack | req/s | p50 | p95 | p99 |
+|---|---|---|---|---|
+| Spring Boot 4.2 | _a preencher_ | _a preencher_ | _a preencher_ | _a preencher_ |
+| ASP.NET Core 10 | _a preencher_ | _a preencher_ | _a preencher_ | _a preencher_ |
+
+_(mediana das rodadas 2 a 5 de cada stack, preenchida após a validação local)_
+
+## Como reproduzir
+
+```bash
+# na raiz deste repositório
+POST=injecao-dependencia-2 POST_DIR=02-injecao-dependencia docker compose up --build
+# Swagger: http://localhost:8081/swagger (Java) e http://localhost:8082/swagger (.NET)
+curl -s http://localhost:8081/api/di/lifetimes | jq .transient   # rode duas vezes
+curl -s http://localhost:8082/api/di/lifetimes | jq .transient   # rode duas vezes
+POST=injecao-dependencia-2 POST_DIR=02-injecao-dependencia docker compose --profile perf run --rm k6-java
+POST=injecao-dependencia-2 POST_DIR=02-injecao-dependencia docker compose --profile perf run --rm k6-net
+```
