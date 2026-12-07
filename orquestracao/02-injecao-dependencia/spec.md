@@ -39,6 +39,30 @@ O post mostra 6 coisas, cada uma com um endpoint que deixa o comportamento VISÍ
 5. **Registro programático e introspecção do container**: `BeanRegistrar` (novo no Spring 7) ↔ extension methods `AddXxx()` em `IServiceCollection`; e `ValidateOnBuild`/`ValidateScopes` ↔ falha no refresh do contexto.
 6. **Registro condicional por configuração**: `@ConditionalOnProperty` (declarativo, avaliado pelo Spring no refresh do contexto) ↔ `if` na configuração dentro do `Program.cs`/extension method (o .NET não tem equivalente pronto). Bônus: `@ConditionalOnMissingBean` ↔ `TryAdd*`.
 
+### Item obrigatório da série: "o que um lado tem pronto e o outro precisa codar à mão" (nos DOIS sentidos)
+| Recurso | Tem pronto | No outro lado, à mão | Onde fica observável |
+|---|---|---|---|
+| Registro condicional por configuração | Spring: `@ConditionalOnProperty` | .NET: `if (configuration.GetValue(...))` no `AddPricingPolicies` | peça 6: `/price?policy=black-friday` (200 x 400) e `/api/di/registrations`, nos dois lados |
+| Decorator | Spring: `@Primary` + `@Qualifier` (declarativo) | .NET: factory no registro (sem Scrutor) | peça 4: `/api/di/decorator` |
+| **Detecção da dependência cativa no startup** | **.NET: `ValidateScopes` + `ValidateOnBuild`** (o container recusa scoped dentro de singleton) | **Spring: não detecta** (prototype/request injetado em singleton sem proxy vira cativo em silêncio). Escrever à mão um `CaptiveDependencyDetector` | testes nos dois lados (abaixo) |
+
+**`CaptiveDependencyDetector` (Java, só em `src/test`, para não entrar no `/api/di/registrations`):** classe utilitária
+de teste que recebe um `ConfigurableListableBeanFactory` e, para cada bean singleton da aplicação (pacote base),
+percorre `beanFactory.getDependenciesForBean(beanName)` e devolve a lista `"<singleton> -> <dependência>"` de
+dependências cujo `BeanDefinition.getScope()` é `prototype` (as de `request` com `@RequestScope` chegam como proxy
+singleton e NÃO são cativas; o detector deve ignorar nomes com prefixo `scopedTarget.`). Teste com `@SpringBootTest`
+(mesmo setup sem Mongo dos outros) provando que o detector aponta `diController -> transientProbe` e
+`lifetimeService -> transientProbe` e NÃO aponta `scopedProbe`. Comentário no código: "o .NET faz isso no
+`BuildServiceProvider`; aqui eu escrevi à mão". Se `getDependenciesForBean` não registrar as dependências de
+construtor no Boot 4.2, plano B: inspecionar os parâmetros do construtor via `beanFactory.getType(beanName)` e
+documentar no validacao-java.md.
+**.NET:** o teste da peça 5 (`ValidateScopes`/`ValidateOnBuild` lançando `InvalidOperationException` com
+`Cannot consume scoped service`) é o lado "pronto"; nenhum código extra.
+
+README: as duas seções, **"O que o .NET não tem pronto (e tudo bem)"** (registro condicional + decorator) no repo
+-net e **"O que o Spring não tem pronto (e tudo bem)"** (detecção de cativa) no repo -java, cada repo citando
+também a seção do irmão em uma linha. O artigo do post destaca a tabela acima.
+
 ## Domínio (reutilizado em toda a série)
 Catálogo de produtos. Banco `lkd`, coleção `products`, documento IDÊNTICO ao do post 1:
 ```
@@ -600,7 +624,8 @@ Criar `perf/results/.gitkeep`.
   `/registrations` (tem os 3 lifetimes e o nome `black-friday`), OpenAPI. Mais o `ApplicationContextRunner`
   da peça 5, e mais dois com `ApplicationContextRunner` para a peça 6: com
   `app.pricing.black-friday.enabled=false` (e sem a propriedade) não existe bean `black-friday`; com `true`, existe.
-  E um teste do bônus: um `Clock` de teste faz o `@ConditionalOnMissingBean` recuar. Surefire com `-XX:+EnableDynamicAgentLoading`.
+  E um teste do bônus: um `Clock` de teste faz o `@ConditionalOnMissingBean` recuar. E o teste do
+  `CaptiveDependencyDetector` (item obrigatório). Surefire com `-XX:+EnableDynamicAgentLoading`.
 - .NET: xUnit + `WebApplicationFactory<Program>` com o repository Mongo substituído por um fake em memória
   **por baixo do decorator** (o decorator continua na cadeia; nos testes o `chain` esperado é
   `["CountingProductRepository","InMemoryProductRepository"]`; o smoke, com Mongo real, confere
@@ -616,7 +641,7 @@ Criar `perf/results/.gitkeep`.
 ## README (CAPRICHADO, pt-BR) — mesma estrutura do post 1
 1. Título + badges (Java 25 / Spring Boot 4.2 ou .NET 10 / ASP.NET Core 10) + parágrafo da série, link do repo irmão
    (`https://github.com/LeaoSomogyi/lkd-injecao-dependencia-2-net|java`) e do central (`https://github.com/LeaoSomogyi/lkd-java-vs-net-posts`).
-2. O que este repo demonstra (as 5 peças em bullets).
+2. O que este repo demonstra (as 6 peças em bullets).
 3. Arquitetura: Mermaid das camadas (com o decorator) + Mermaid do grafo de dependências (quem recebe o quê, com o lifetime no rótulo).
 4. Como rodar (só Docker): `docker compose up --build`, curls de TODOS os endpoints (incluindo duas chamadas ao
    `/api/di/lifetimes` para ver o que muda, `/price` com as 3 políticas e uma inválida, POST sem api key → 401) e o
@@ -626,8 +651,9 @@ Criar `perf/results/.gitkeep`.
 7. Lado a lado com a outra stack: tabela de equivalências (singleton/scoped/transient ↔ singleton/request/prototype;
    `@Qualifier`/`Map<String,T>` ↔ keyed services; `ObjectProvider` ↔ `IServiceProvider`/`Func<T>`; `@Primary` ↔
    "último registro vence"; `BeanRegistrar`/`@Bean` ↔ `AddXxx()`; refresh do contexto ↔ `ValidateOnBuild`; `@ConditionalOnProperty` ↔ `if (config...)` no registro;
-   `@ConditionalOnMissingBean` ↔ `TryAdd*`; `@Profile` ↔ `builder.Environment.IsDevelopment()`). Uma seção curta
-   "O que o .NET não tem pronto (e tudo bem)" sobre o registro condicional.
+   `@ConditionalOnMissingBean` ↔ `TryAdd*`; `@Profile` ↔ `builder.Environment.IsDevelopment()`; `ValidateScopes` ↔ `CaptiveDependencyDetector` à mão).
+   Seções curtas "O que o .NET não tem pronto (e tudo bem)" (registro condicional, decorator) e "O que o Spring não
+   tem pronto (e tudo bem)" (detecção da cativa), conforme o item obrigatório acima.
 8. Testes: `mvn verify` / `dotnet test`.
 9. Performance: como rodar o k6 e interpretar; seção "Resultados" com `_(preenchido após a validação local)_`.
 10. Estrutura de pastas (tree). 11. Licença MIT (LICENSE, © 2026 Leão Somogyi). `.gitignore` adequado.
