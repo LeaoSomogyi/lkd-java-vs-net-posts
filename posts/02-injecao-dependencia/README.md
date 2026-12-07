@@ -110,6 +110,17 @@ Medido em 07/12/2026, mediana das rodadas 2 a 5 de cada stack (a 1ª é warmup),
 
 - O p95 alto do Java coincide com o **limite de 2 CPUs**: numa rodada de diagnóstico, o container Java foi estrangulado (throttling) em 314 de 324 períodos, somando cerca de 120 s de espera entre as threads; o .NET, em 230 de 307 períodos, somando cerca de 10 s.
 - Um profile (JFR) do app Java mostra a resolução de dependências em cerca de **7% das amostras de CPU**; o acesso ao Mongo (Spring Data + driver) pesa bem mais. Estes números não medem "o custo da DI" isolado.
+- **A cauda não é do Mongo.** O `GET /api/di/lifetimes` não toca no banco e, no Java, tem o mesmo p95 dos outros dois endpoints (cerca de 69 ms, contra 74 ms). Quando a CPU do container esgota a cota, tudo o que está na fila espera o próximo período do agendador, seja qual for o endpoint.
+- **Por endpoint (mediana das rodadas 2 a 5, p50 / p95 / p99):**
+
+  | Endpoint | Spring Boot 4.2 | ASP.NET Core 10 |
+  |---|---|---|
+  | `GET /api/products/{id}` | 1,97 / 73,6 / 84,9 ms | 0,86 / 2,23 / 6,7 ms |
+  | `GET /api/products/{id}/price` | 1,96 / 74,0 / 85,0 ms | 0,86 / 2,23 / 6,3 ms |
+  | `GET /api/di/lifetimes` | 1,15 / 69,2 / 82,9 ms | 0,59 / 1,61 / 3,0 ms |
+
+- **As 2 falhas por rodada do Java são do setup**, não da carga: o total de requisições é 3 × iterações + 54 (50 POSTs, 1 `lifetimes` e 3 polls de `/health`). Os dois polls que falharam são o k6 esperando o Java terminar de subir. Todas as requisições medidas passaram nos checks.
+- **Comparando com o post #1, o Java ficou 3,5x mais caro por requisição e o .NET não mudou.** Com os 2 CPUs saturados nos dois casos, o Java gastou cerca de 340 µs de CPU por requisição aqui (contra cerca de 97 µs no post #1); o .NET, cerca de 44 µs nos dois posts. Este post trocou o Boot 4.1.2 pelo 4.2.0, passou dois terços das requisições pelo Mongo (no post #1 era metade) e cria beans `@RequestScope` e prototype a cada requisição. Com 7% da CPU em DI no profile, a DI sozinha não explica o salto. **Ainda não sei a causa**: fica para investigar no post de concorrência (#8), junto com virtual threads e o heap padrão da JVM em container.
 
 ## Como reproduzir
 

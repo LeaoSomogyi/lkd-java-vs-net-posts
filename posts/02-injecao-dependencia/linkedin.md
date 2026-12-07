@@ -1,7 +1,7 @@
 # Texto do post — LinkedIn #2
 
 > Anexar: `carrossel.pdf`, exportado do canvas de design. Publicação: terça, 08/12/2026.
-> Rascunho: substituir cada [RESULTADO] pelos números do k6 depois da validação local.
+> Números do k6 de 07/12/2026 (ver "Lendo os números" no README do post).
 
 ---
 
@@ -25,10 +25,12 @@ O que mais me surpreendeu:
 
 3️⃣ **Dados da requisição em singleton.** No Spring, um `@RequestScope` entra até num filtro singleton, porque chega um proxy. No ASP.NET, isso é proibido: o middleware recebe o scoped como parâmetro do `InvokeAsync`.
 
-E a performance? Mesmo teste de carga (k6, 50 usuários simultâneos, 2 CPUs e 1 GB por app), medindo o custo de resolver dependências a cada requisição:
+E a performance? Mesmo teste de carga (k6, 50 usuários simultâneos, 2 CPUs e 1 GB por app, configuração padrão, mediana de 4 rodadas após o warmup):
 
-📊 [RESULTADO: req/s e p50 dos dois lados]
-📊 [RESULTADO: p95/p99 e leitura dos números]
+📊 O ASP.NET sustentou 45,5 mil req/s, contra 5,9 mil do Spring. O p99 ficou em 5 ms contra 85 ms.
+📊 Mas o profile do Java mostra a DI em só ~7% da CPU. E o endpoint que nem toca no banco teve a mesma cauda de ~70 ms: era o container batendo no limite de 2 CPUs.
+
+Ou seja: esse teste não mede "o custo da DI", e eu não vou fingir que mede. O que me intrigou foi outra coisa: do post #1 para cá, o Java ficou 3,5x mais caro por requisição e o .NET não mudou nada. Ainda não sei por quê. Vai ser investigado no post de concorrência.
 
 Código nos comentários 👇
 Próximo post: serialização JSON (Jackson 3 x System.Text.Json). Você já foi mordido por uma dependência cativa?
