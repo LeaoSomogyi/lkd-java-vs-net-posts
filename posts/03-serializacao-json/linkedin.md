@@ -1,7 +1,7 @@
 # Texto do post — LinkedIn #3
 
 > Anexar: `carrossel.pdf`, exportado do canvas de design. Publicação: sexta, 11/12/2026.
-> Rascunho: substituir cada [RESULTADO] pelos números do k6 depois da validação local.
+> Números do k6 de 10/12/2026 (mediana das rodadas 2 a 5), em `README.md`.
 
 ---
 
@@ -29,8 +29,10 @@ O que mais me surpreendeu:
 
 E a performance? Mesmo teste de carga (k6, 50 usuários simultâneos, 2 CPUs e 1 GB por app): objeto simples, objeto rico, leitura polimórfica e um array de 50 itens em streaming.
 
-📊 [RESULTADO: req/s e p50 dos dois lados]
-📊 [RESULTADO: p95/p99 e o endpoint que mais pesou em cada stack]
+📊 O ASP.NET sustentou 34,6 mil req/s, contra 3,5 mil do Spring. O p99 ficou em 8 ms contra 99 ms.
+📊 O que mais pesou nos dois foi o array em streaming: p99 de 10,6 ms no .NET e 188 ms no Java.
+
+Mas olha o detalhe: no Java, o showcase e o quote (só JSON, sem banco) têm p50 de 1,6 ms e a mesma cauda de ~70 ms dos endpoints que vão ao Mongo. É o mesmo padrão do post #2, quando medi o container batendo no limite de 2 CPUs. Esse teste mede a carga inteira (HTTP, banco, runtime), não o serializador isolado.
 
 Código nos comentários 👇
 Próximo post: mapeamento de objetos (MapStruct x AutoMapper x Mapperly). Você deixa sua API aceitar campo desconhecido?
