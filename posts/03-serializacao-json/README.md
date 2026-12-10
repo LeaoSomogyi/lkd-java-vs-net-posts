@@ -110,6 +110,16 @@ O `JsonSerializerDefaults.Web` do ASP.NET Core lê propriedades sem diferenciar 
 a API estrita, `{"NAME":"Teclado"}` é aceito no .NET e vira `unknown-property` no Java. Diferença real, documentada
 e mantida.
 
+### 7. O Swagger do Java mente sobre o mix-in
+
+A resposta real do showcase traz `supplier: {"name": ..., "country": ...}` nos dois lados. Mas, no `/swagger` do
+Java, o schema `VendorInfo` mostra `legalName`, `country` e `internalCode`: o springdoc monta o schema olhando a
+classe e não aplica o `@JacksonMixin`. A documentação anuncia um campo que a API nunca devolve, e expõe o nome de um
+campo interno que ela esconde de propósito. No .NET, o `Microsoft.AspNetCore.OpenApi` gera o schema a partir do
+mesmo contrato do System.Text.Json (já com o modifier), e o `VendorInfo` aparece como `name`, igual à resposta.
+É o outro lado da moeda do mix-in "pronto": ele vale para o serializador, não para todo o ecossistema em volta.
+(Confirmado pelo Leão na validação local, 10/12/2026.)
+
 ## Novidades que aparecem no código
 
 - **Jackson 3 (padrão no Spring Boot 4):** pacote `tools.jackson`, `JsonMapper` imutável montado por builder,

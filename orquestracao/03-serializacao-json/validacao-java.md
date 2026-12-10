@@ -105,5 +105,8 @@ detectado no scan, `STRICT_DUPLICATE_DETECTION` via `JsonMapperBuilderCustomizer
 no Boot 4.2, a regex da mensagem de duplicada, e a escala `199.90` ida e volta no Mongo.
 Documento gravado (produto `KB-KEEP` que o smoke agora mantém): sem `_class`, `price: Decimal128('199.90')`, `stock` int32, `createdAt` ISODate.
 
-Aberto para a validação local: o springdoc provavelmente mostra `legalName`/`internalCode` no schema de `VendorInfo`
-(não enxerga o mix-in) — conferir no `/swagger`.
+**Confirmado na validação local (10/12/2026, pelo Leão):** o springdoc mostra `legalName`, `country` e
+`internalCode` no schema `VendorInfo` (não aplica o `@JacksonMixin`), enquanto a resposta real traz `name` e
+`country`. No .NET, o schema sai com `name`, coerente com a resposta. Mantido como está (é conteúdo): virou a
+pegadinha 13 do README do repo e a pegadinha 7 do artigo. Lição para próximas specs: conferir o schema do OpenAPI
+contra a resposta real sempre que o post mexer no contrato de serialização (mix-in, views, naming).
