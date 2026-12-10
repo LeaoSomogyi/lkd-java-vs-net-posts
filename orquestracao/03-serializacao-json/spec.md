@@ -154,7 +154,7 @@ while (await cursor.MoveNextAsync(ct))
 | enum como string `UPPER_SNAKE` | padrão do Jackson (nome da constante: `LOW_STOCK`) | `Converters.Add(new JsonStringEnumConverter(JsonNamingPolicy.SnakeCaseUpper))` com o enum C# em PascalCase (`LowStock`) — **sem isso sai `1`** |
 | acentos sem escape (`mecânico`, não `mecânico`) | padrão do Jackson (UTF-8 cru) | `Encoder = JavaScriptEncoder.Create(UnicodeRanges.All)` (o padrão do STJ escapa tudo fora do ASCII; mesmo assim ele continua escapando `<`, `>`, `&`, `'`, `+`: citar no README; NÃO usar `UnsafeRelaxedJsonEscaping` e explicar por quê) |
 | datas | `Instant` → ISO-8601 UTC com `Z`; `LocalDate` → `"2026-12-11"` (padrão do Jackson 3: `WRITE_DATES_AS_TIMESTAMPS` desligado, java.time embutido, sem módulo JSR-310) | `DateTime` UTC → `...Z`; `DateOnly` → `"2026-12-11"` (nativo desde o .NET 7) |
-| propriedade desconhecida no request | **erro** (peça 3): `spring.jackson.deserialization.fail-on-unknown-properties: true` (o Boot DESLIGA por padrão, o Jackson puro liga) | **erro**: `UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow` |
+| propriedade desconhecida no request | **erro** (peça 3): `spring.jackson.deserialization.fail-on-unknown-properties: true` (no Jackson 3 vem DESLIGADO por padrão — correção pós-CI: a premissa "o Boot desliga, o Jackson puro liga" era do Jackson 2) | **erro**: `UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow` |
 | propriedade duplicada no request | **erro** (peça 3): `StreamReadFeature.STRICT_DUPLICATE_DETECTION` (via `JsonMapperBuilderCustomizer` ou propriedade do Boot, se existir) | **erro**: `AllowDuplicateProperties = false` (**novo no .NET 10**) |
 | discriminador fora de ordem | aceito por padrão (o Jackson bufferiza) | `AllowOutOfOrderMetadataProperties = true` (.NET 9+) |
 | mix-in / views | `@JacksonMixin`, `@JsonView` (peça 4) | modifiers à mão (peça 4) |
@@ -672,7 +672,7 @@ Java:
 1. **Jackson 3 mudou de pacote**: `tools.jackson.databind`/`tools.jackson.core` para o core e o databind;
    anotações continuam em `com.fasterxml.jackson.annotation`. Misturar com `com.fasterxml.jackson.databind` (Jackson 2,
    ainda no classpath por alguma lib?) compila e não faz nada. Conferir `mvn dependency:tree` no README.
-2. **O Boot desliga `FAIL_ON_UNKNOWN_PROPERTIES`** (o Jackson puro liga). A API estrita precisa religar.
+2. **`FAIL_ON_UNKNOWN_PROPERTIES` vem desligado no Jackson 3** (no Jackson 2 vinha ligado e o Boot desligava; corrigido depois do CI). A API estrita precisa ligar.
 3. **`@JsonView` + `default-view-inclusion`**: com `true`, propriedades sem `@JsonView` entram em toda view.
 4. **`@WebMvcTest` e configuração do Jackson**: o slice inclui `JacksonAutoConfiguration`, mas sua `@Configuration` só entra com `@Import`.
 5. **`Stream` do `MongoTemplate` segura cursor**: sempre `try-with-resources`. `StreamingResponseBody` roda em outra
