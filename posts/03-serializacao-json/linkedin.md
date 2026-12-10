@@ -29,10 +29,10 @@ O que mais me surpreendeu:
 
 E a performance? Mesmo teste de carga (k6, 50 usuários simultâneos, 2 CPUs e 1 GB por app): objeto simples, objeto rico, leitura polimórfica e um array de 50 itens em streaming.
 
-📊 O ASP.NET sustentou 34,6 mil req/s, contra 3,5 mil do Spring. O p99 ficou em 8 ms contra 99 ms.
-📊 O que mais pesou nos dois foi o array em streaming: p99 de 10,6 ms no .NET e 188 ms no Java.
+📊 Com cada app recém-iniciado (mediana de 4 rodadas, container novo a cada uma): ASP.NET com 34,6 mil req/s, Spring com 3,5 mil. p99 de 8 ms contra 99 ms.
+📊 Com o container já aquecido (uma segunda medição no mesmo container): o Spring foi para ~13 mil req/s, 3,4x mais. O p95 do showcase caiu de 71 ms para 3 ms. O ASP.NET subiu só ~12%, para ~41 mil.
 
-Mas olha o detalhe: no Java, o showcase e o quote (só JSON, sem banco) têm p50 de 1,6 ms e a mesma cauda de ~70 ms dos endpoints que vão ao Mongo. É o mesmo padrão do post #2, quando medi o container batendo no limite de 2 CPUs. Esse teste mede a carga inteira (HTTP, banco, runtime), não o serializador isolado.
+Ou seja: boa parte da distância do teste "frio" era a JVM ainda aquecendo. A hipótese mais provável é o JIT: o HotSpot leva mais tempo para otimizar o caminho quente, e o .NET chega perto do ponto desde as primeiras requisições. Quente, a diferença cai de ~10x para ~3x, e a cauda do Java (p99 de ~60 ms) continua lá. Fica para o post de startup e imagem nativa, e pode explicar parte do mistério do post #2.
 
 Código nos comentários 👇
 Próximo post: mapeamento de objetos (MapStruct x AutoMapper x Mapperly). Você deixa sua API aceitar campo desconhecido?

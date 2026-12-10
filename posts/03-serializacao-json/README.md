@@ -171,6 +171,30 @@ Medido em 10/12/2026, mediana das rodadas 2 a 5 de cada stack (a 1ª é warmup),
 
 > Estes números são da carga inteira (banco, HTTP, runtime e limite de 2 CPUs), não do serializador isolado.
 
+### Frio x quente: o Java triplica com o container aquecido
+
+A mediana acima vem de rodadas que começam, cada uma, com o app **recém-iniciado**. Numa segunda medição, no
+**mesmo container** e logo depois da primeira (uma medição de cada, banco zerado antes da fria), o quadro muda:
+
+| Stack | req/s frio | req/s quente | Variação | p95 showcase (frio → quente) | p99 showcase (frio → quente) |
+|---|---|---|---|---|---|
+| Spring Boot 4.2 | ~3.860 | ~13.040 | **3,4x** | 70,6 → 2,96 ms | 81,1 → 59,4 ms |
+| ASP.NET Core 10 | ~36.660 | ~41.110 | +12% | 2,01 → 1,70 ms | 4,83 → 2,74 ms |
+
+`req/s` total = 4 × as iterações por segundo (cada iteração chama os 4 endpoints uma vez). Tabelas completas, por
+endpoint, nos READMEs dos repos de código ([Java](https://github.com/LeaoSomogyi/lkd-serializacao-json-3-java#resultados),
+[.NET](https://github.com/LeaoSomogyi/lkd-serializacao-json-3-net#resultados)).
+
+- **A maior parte da distância no teste frio é aquecimento da JVM.** Quente, o .NET fica ~3x à frente, não ~10x.
+- A hipótese mais provável é o **JIT**: o HotSpot sobe por camadas (interpretador → C1 → C2) e leva mais tempo para
+  otimizar o caminho quente; o .NET usa código pré-compilado (ReadyToRun) no framework e chega perto do ponto mais
+  cedo. Não medi isso aqui (seria preciso um profile ou logs de compilação): fica para o post #15 (startup e imagem nativa).
+- **A cauda do Java continua quente**: p99 de ~58–66 ms em todos os endpoints, contra 3–6 ms no .NET. O p95 do
+  stream (55,7 ms) também não melhorou como o dos outros.
+- **Pode explicar parte do mistério do post #2** ("o Java ficou 3,5x mais caro por requisição"): a metodologia
+  também mede o app recém-iniciado. A conferir.
+- Cuidado: a rodada quente é **uma** medição por stack, não uma mediana.
+
 ## Como reproduzir
 
 ```bash
