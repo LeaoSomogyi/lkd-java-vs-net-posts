@@ -31,9 +31,10 @@ Quando o primeiro terminar, compare a resposta dele com a spec e mande ao outro 
 - A rodada 1 de cada stack é warmup e não entra na conta.
 - Salve TODAS as rodadas: `posts/<pasta>/perf/results/summary-<stack>-run<N>.json`.
 - Preencha a tabela de performance em `posts/<pasta>/README.md` com a **mediana das rodadas 2 a 5** (req/s, p50, p95, p99) e a variação (mín–máx) do req/s e do p99, com data, máquina (`sysctl -n machdep.cpu.brand_string` no Mac) e versões.
+- Atualize **sempre** o `README.md` dos DOIS repos de código, na seção de performance ("Resultados"): tabela de rodada fria e rodada quente (mesmo container, `down -v` antes da fria) e a mediana usada no artigo, com data, máquina e versões. Confira também se a seção de testes do README continua batendo com o que existe no repo.
 
 ## 5. Push
-- Push das branches `feat/<tema>`; espere o CI do GitHub Actions ficar verde (`gh run watch`).
+- Push das branches `feat/<tema>` (incluindo o README atualizado); espere o CI do GitHub Actions ficar verde (`gh run watch`).
 - Merge na `main` (`gh pr create --fill && gh pr merge --squash`).
 - Commit neste repo com `orquestracao/<pasta>/validacao-*.md` e os resultados de performance.
 
