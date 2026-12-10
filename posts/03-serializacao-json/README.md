@@ -6,7 +6,7 @@
 | **.NET** | [lkd-serializacao-json-3-net](https://github.com/LeaoSomogyi/lkd-serializacao-json-3-net) — ASP.NET Core 10 / System.Text.Json |
 | **Swagger** | Java: http://localhost:8081/swagger · .NET: http://localhost:8082/swagger (Authorize → `lkd-demo-key`) |
 | **Post** | [linkedin.md](linkedin.md) · carrossel: `carrossel.pdf` |
-| **Status** | ✅ CI verde (build, testes, Docker, smoke test e Swagger) · ⏳ validação local e k6 |
+| **Status** | ✅ CI verde (build, testes, Docker, smoke test e Swagger) · ✅ validação local e k6 (10/12/2026) |
 
 ## O problema
 
@@ -155,19 +155,21 @@ Cada app tem 2 CPUs e 1 GB.
 
 | Stack | req/s | p50 | p95 | p99 | req/s (mín–máx) | p99 (mín–máx) |
 |---|---|---|---|---|---|---|
-| Spring Boot 4.2 | _a preencher_ | _a preencher_ | _a preencher_ | _a preencher_ | _a preencher_ | _a preencher_ |
-| ASP.NET Core 10 | _a preencher_ | _a preencher_ | _a preencher_ | _a preencher_ | _a preencher_ | _a preencher_ |
+| Spring Boot 4.2 | 3.478 | 2,87 ms | 79,72 ms | 99,15 ms | 3.346–3.933 | 94,73–99,79 ms |
+| ASP.NET Core 10 | 34.567 | 0,99 ms | 3,07 ms | 7,99 ms | 34.202–34.954 | 7,41–8,10 ms |
 
 **Por endpoint (p50 / p95 / p99):**
 
 | Endpoint | Spring Boot 4.2 | ASP.NET Core 10 |
 |---|---|---|
-| `GET /api/products/{id}` | _a preencher_ | _a preencher_ |
-| `GET /api/json/showcase` | _a preencher_ | _a preencher_ |
-| `POST /api/json/shipping/quote` | _a preencher_ | _a preencher_ |
-| `GET /api/products/stream` | _a preencher_ | _a preencher_ |
+| `GET /api/products/{id}` | 2,99 / 78,6 / 89,4 ms | 1,14 / 3,70 / 9,4 ms |
+| `GET /api/json/showcase` | 1,64 / 71,6 / 83,7 ms | 0,74 / 2,23 / 4,8 ms |
+| `POST /api/json/shipping/quote` | 1,64 / 70,8 / 83,3 ms | 0,75 / 2,39 / 5,9 ms |
+| `GET /api/products/stream` | 6,59 / 92,7 / 188,5 ms | 1,31 / 4,53 / 10,6 ms |
 
-_(preenchido após a validação local: mediana das rodadas 2 a 5, data, máquina e versões)_
+Medido em 10/12/2026, mediana das rodadas 2 a 5 de cada stack (a 1ª é warmup), em containers, um de cada vez, com volume do Mongo zerado entre rodadas. Apple M5 (10 núcleos, 16 GB), macOS 27.2.1, Docker 29.9.3 (VM com ~8 GB). Spring Boot 4.2.0 / Java 25, ASP.NET Core 10.0.16, MongoDB 8.3.17, k6 2.4.0. Notebook na tomada em todas as rodadas. Nenhum check falhou (o Java registrou 1 requisição com falha por rodada, fora dos checks). Todas as rodadas em [perf/results](perf/results/).
+
+> Estes números são da carga inteira (banco, HTTP, runtime e limite de 2 CPUs), não do serializador isolado.
 
 ## Como reproduzir
 
