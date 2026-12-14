@@ -208,8 +208,39 @@ Java: Memory: max heap = 778502144 bytes (742 MiB), GC = [Copy, MarkSweepCompact
 Os dois limitam o heap a ~75% do container. Mas `Copy` + `MarkSweepCompact` é o **SerialGC**: a JVM só se considera
 "máquina servidor" (e escolhe o G1) com 2 CPUs **e** pelo menos 1792 MB. Com 1 GB, cai no coletor de uma thread só.
 O .NET mantém o Server GC com as mesmas 2 CPUs. Isso vale para **todos os posts da série desde o #1** (mesmo
-Dockerfile) e pode explicar parte da cauda de latência do Java nos posts 2 e 3. Fica a sugestão de uma rodada extra
-com `-XX:+UseG1GC`.
+Dockerfile). Então rodei o mesmo app também com o G1, sem mexer no Dockerfile: `JAVA_TOOL_OPTIONS="-XX:MaxRAMPercentage=75.0
+-XX:+UseG1GC"` no serviço `app` (override temporário do compose; o log passa a mostrar `G1 Young Generation, G1 Concurrent
+GC, G1 Old Generation`). O heap máximo é o mesmo: o G1 reporta 768 MiB e o SerialGC 742 MiB, porque o Serial não soma um
+dos survivor spaces; os dois são 75% de 1 GB. Mediana das rodadas 2 a 5 (cinco rodadas por coletor, alternando a ordem):
+
+| | SerialGC | G1 |
+|---|---|---|
+| req/s (mediana, rodadas 2–5) | 2.949 | 3.282 |
+| p50 | 3,7 ms | 3,2 ms |
+| p95 | 83,2 ms | 82,0 ms |
+| p99 | 101,9 ms | 98,8 ms |
+| p99 mín–máx | 99,8–103,3 ms | 96,9–99,5 ms |
+| req/s mín–máx | 2.783–3.017 | 3.062–3.464 |
+| p99 `get-product` | 96,0 ms | 93,9 ms |
+| p99 `shape=label` | 93,7 ms | 91,7 ms |
+| p99 `cards` | 116,2 ms | 104,3 ms |
+| p99 `showcase` | 87,7 ms | 87,2 ms |
+| p99 `PATCH` | 113,0 ms | 105,6 ms |
+| RSS ocioso | 258 MiB | 279 MiB |
+| RSS depois da carga | 425 MiB | 514 MiB |
+| pico de RSS | 425 MiB | 515 MiB |
+| heap reservado depois | 75 MiB | 146 MiB |
+| `gc_count` | 462 | 190 |
+| req/s quente (2ª execução) | 8.674 | 14.634 |
+| p95 quente | 53,6 ms | 5,9 ms |
+
+**Leitura:** o G1 **não reduziu a cauda de forma relevante**: o p99 caiu ~3 ms (de 101,9 para 98,8 ms, as faixas das
+rodadas não se cruzam, mas é pouco) e o p95 ficou igual (~82 ms). Ele deu ~11% mais req/s, coletou 2,4x menos vezes
+(190 contra 462) e **custou RAM**: +89 MiB de RSS depois da carga (514 contra 425 MiB) e quase o dobro de heap reservado (146 contra 75 MiB). Como o
+mesmo p95 de ~80 ms aparece até no `showcase` (que nem toca no banco) e o .NET fica em ~7 ms, a cauda do Java nesta
+carga é fila de CPU (50 VUs em 2 CPUs), não pausa de GC; o SerialGC explica pouco da distância para o .NET. Na rodada
+quente (uma execução por coletor) o G1 foi muito melhor (14.634 contra 8.674 req/s, p95 5,9 contra 53,6 ms), mas é um
+só ponto: indício para medir de novo, não conclusão. Para reproduzir a rodada G1, veja o README do repo -java.
 
 **Como ler:** entre stacks, a RAM é dominada pelo runtime (JVM x CLR, heap, JIT, GC), não pelo mapper. O custo do
 AutoMapper de verdade é **AutoMapper x Mapperly no mesmo app**.
@@ -256,36 +287,58 @@ app tem 2 CPUs e 1 GB.
 
 | Stack | req/s | p50 | p95 | p99 | req/s (mín–máx) | p99 (mín–máx) |
 |---|---|---|---|---|---|---|
-| Spring Boot 4.2 + MapStruct | _a preencher_ | _a preencher_ | _a preencher_ | _a preencher_ | _a preencher_ | _a preencher_ |
-| ASP.NET Core 10 + Mapperly | _a preencher_ | _a preencher_ | _a preencher_ | _a preencher_ | _a preencher_ | _a preencher_ |
-| ASP.NET Core 10 + AutoMapper | _a preencher_ | _a preencher_ | _a preencher_ | _a preencher_ | _a preencher_ | _a preencher_ |
+| Spring Boot 4.2 + MapStruct (SerialGC) | 2.949 | 3,7 ms | 83,2 ms | 101,9 ms | 2.783–3.017 | 99,8–103,3 ms |
+| Spring Boot 4.2 + MapStruct (G1) | 3.282 | 3,2 ms | 82,0 ms | 98,8 ms | 3.062–3.464 | 96,9–99,5 ms |
+| ASP.NET Core 10 + Mapperly | 13.681 | 2,5 ms | 7,6 ms | 38,2 ms | 13.250–13.861 | 34,5–39,2 ms |
+| ASP.NET Core 10 + AutoMapper | 13.408 | 2,5 ms | 7,4 ms | 40,4 ms | 13.058–13.609 | 39,9–45,1 ms |
 
-**Memória (mediana das rodadas):**
+**Memória (mediana das rodadas 2 a 5):**
 
 | Stack | RSS ocioso | RSS depois da carga | pico de RSS | heap usado depois | bytes por mapeamento (showcase) | ns por mapeamento |
 |---|---|---|---|---|---|---|
-| Spring Boot 4.2 + MapStruct | _a preencher_ | _a preencher_ | _a preencher_ | _a preencher_ | _a preencher_ | _a preencher_ |
-| ASP.NET Core 10 + Mapperly | _a preencher_ | _a preencher_ | _a preencher_ | _a preencher_ | _a preencher_ | _a preencher_ |
-| ASP.NET Core 10 + AutoMapper | _a preencher_ | _a preencher_ | _a preencher_ | _a preencher_ | _a preencher_ | _a preencher_ |
+| Spring Boot 4.2 + MapStruct (SerialGC) | 258 MiB | 425 MiB | 425 MiB | 57 MiB | 552 B | 332 ns |
+| Spring Boot 4.2 + MapStruct (G1) | 279 MiB | 514 MiB | 515 MiB | 67 MiB | 552 B | 319 ns |
+| ASP.NET Core 10 + Mapperly | 86 MiB | 173 MiB | 180 MiB | 22 MiB | 312 B | 90 ns |
+| ASP.NET Core 10 + AutoMapper | 89 MiB | 186 MiB | 188 MiB | 25 MiB | 424 B | 332 ns |
 
-**Por endpoint (p50 / p95 / p99):**
+Entre stacks, a RAM é do runtime (JVM x CLR), não do mapper. O custo do AutoMapper de verdade está nas duas últimas
+linhas: **AutoMapper x Mapperly no mesmo app**, mesmo runtime e mesmo GC. O AutoMapper aloca **424 B** por mapeamento do
+showcase contra **312 B** do Mapperly (+36%) e leva **332 ns** contra **90 ns** (~3,7x); no app inteiro, isso virou
++3 MiB de RSS ocioso, +13 MiB depois da carga e ~2% menos req/s, uma diferença pequena perto do que o runtime
+(JVM x CLR) pesa. O MapStruct fica nos 552 B e 332 ns por mapeamento do showcase.
 
-| Endpoint | Spring Boot 4.2 | ASP.NET Core 10 (Mapperly) |
-|---|---|---|
-| `GET /api/products/{id}` | _a preencher_ | _a preencher_ |
-| `GET /api/products/{id}?shape=label` | _a preencher_ | _a preencher_ |
-| `GET /api/products/cards` | _a preencher_ | _a preencher_ |
-| `GET /api/mapping/showcase` | _a preencher_ | _a preencher_ |
-| `PATCH /api/products/{id}` | _a preencher_ | _a preencher_ |
+**Por endpoint (mediana das rodadas 2 a 5; p50 / p95 / p99):**
+
+| Endpoint | Spring Boot 4.2 (SerialGC) | Spring Boot 4.2 (G1) | ASP.NET Core 10 (Mapperly) | ASP.NET Core 10 (AutoMapper) |
+|---|---|---|---|---|
+| `GET /api/products/{id}` | 3,5 / 79,9 / 96,0 ms | 3,0 / 79,4 / 93,9 ms | 2,4 / 7,5 / 35,9 ms | 2,4 / 7,3 / 39,9 ms |
+| `GET /api/products/{id}?shape=label` | 3,3 / 79,6 / 93,7 ms | 2,8 / 78,8 / 91,7 ms | 2,4 / 7,6 / 36,1 ms | 2,4 / 7,3 / 38,8 ms |
+| `GET /api/products/cards` | 4,2 / 87,4 / 116,2 ms | 3,5 / 83,9 / 104,3 ms | 3,1 / 8,8 / 41,3 ms | 3,1 / 8,7 / 44,9 ms |
+| `GET /api/mapping/showcase` | 2,0 / 74,7 / 87,7 ms | 1,7 / 74,8 / 87,2 ms | 1,7 / 5,3 / 16,8 ms | 1,7 / 5,1 / 27,6 ms |
+| `PATCH /api/products/{id}` | 6,8 / 91,0 / 113,0 ms | 5,8 / 89,2 / 105,6 ms | 2,7 / 8,1 / 42,8 ms | 2,7 / 8,1 / 46,1 ms |
 
 ### Frio x quente
 
+"Frio" é a mediana das rodadas 2 a 5 (cada uma com o app recém-iniciado e o banco zerado). "Quente" é a **segunda**
+execução do k6 no mesmo container, sem `down -v` entre elas (uma medição só por configuração).
+
 | Stack | req/s frio | req/s quente | Variação |
 |---|---|---|---|
-| Spring Boot 4.2 | _a preencher_ | _a preencher_ | _a preencher_ |
-| ASP.NET Core 10 (Mapperly) | _a preencher_ | _a preencher_ | _a preencher_ |
+| Spring Boot 4.2 + MapStruct (SerialGC) | 2.949 | 8.674 | +194% |
+| Spring Boot 4.2 + MapStruct (G1) | 3.282 | 14.634 | +346% |
+| ASP.NET Core 10 + Mapperly | 13.681 | 17.532 | +28% |
+| ASP.NET Core 10 + AutoMapper | 13.408 | 14.960 | +12% |
 
-_(preenchido após a validação local: mediana das rodadas 2 a 5, data, máquina e versões)_
+Na rodada quente, o p95 do Java foi de 83,2 ms para 53,6 ms (SerialGC) e de 82,0 ms para 5,9 ms (G1); o do .NET, de
+7,6 ms para 4,7 ms (Mapperly) e de 7,4 ms para 5,5 ms (AutoMapper). O JIT do Java ainda estava aquecendo durante os 30 s
+da rodada fria: **comparar fria com fria e quente com quente** (lição do post #3). E, com uma medição quente por
+configuração, a diferença quente entre SerialGC e G1 é um indício, não uma conclusão.
+
+_Medido em 14/12/2026, num Apple M5 (macOS 27.2.1), com os apps em containers do Docker 29.9.3 (VM de 10 CPUs e
+7,7 GiB; cada app limitado a 2 CPUs e 1 GB), k6 v2.4.0, Java 25 + Spring Boot 4.2.0 + MapStruct 1.6.3, .NET 10.0.16 +
+Riok.Mapperly 4.3.1 + AutoMapper 16.3.0, MongoDB 8. Mediana das rodadas 2 a 5 (a rodada 1 de cada configuração é
+warmup), cinco rodadas por configuração com a ordem alternada, `docker compose down -v` entre as rodadas. Todos os
+summaries do k6 estão em [`perf/results`](perf/results)._
 
 ## Como reproduzir
 

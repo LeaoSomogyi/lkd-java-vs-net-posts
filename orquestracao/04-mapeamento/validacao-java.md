@@ -229,3 +229,49 @@ Só README. Branch verde no 1º ciclo (run 49330379098). Na `main`, o job `docke
 Requests do Maven Central** ao baixar o `spring-boot-starter-parent:4.2.0` dentro do `docker build` (infraestrutura,
 igual ao post 3); re-run do job falho: verde (run 49330843973). Link do README para a seção "E o AutoMapper?" do
 repo irmão trocado por âncora direta (`#11-e-o-automapper`).
+
+## Validação local (14/12/2026): k6 e rodada G1
+
+Apple M5, Docker 29.9.3 (VM de 10 CPUs; apps com `cpus: "2"` e `mem_limit: 1g`), k6 v2.4.0. Cinco rodadas por
+configuração, ordem alternada, `down -v` entre elas, rodada 1 é warmup; números = mediana das rodadas 2 a 5. Summaries
+em `posts/04-mapeamento/perf/results/`.
+
+**Startup conferido antes de medir** (log `Memory: max heap`): SerialGC = `742 MiB, [Copy, MarkSweepCompact]`; G1 =
+`768 MiB, [G1 Young Generation, G1 Concurrent GC, G1 Old Generation]` via `JAVA_TOOL_OPTIONS="-XX:MaxRAMPercentage=75.0
+-XX:+UseG1GC"` (override temporário do compose, Dockerfile intocado). **Diferença do esperado:** o heap máximo do G1 é
+768 MiB e não ~742: o SerialGC não soma um dos survivor spaces ao reportar; os dois são 75% de 1 GiB. Nada diferente do
+CI no resto (.NET: Server GC True, 768 MiB, mapper certo).
+
+**Um tropeço na minha rodada:** o k6 do `docker-compose.yml` fixa `STACK: spring-boot-4`, então a primeira passada do
+G1 gravou com o nome do padrão. Refiz as 5 rodadas do Java e do G1 (alternando entre si) com o override também
+ajustando `STACK: spring-boot-4-g1` no serviço `k6`. Os dados do .NET são da primeira passada.
+
+| | SerialGC | G1 |
+|---|---|---|
+| req/s (mediana, rodadas 2–5) | 2.949 | 3.282 |
+| p50 | 3,7 ms | 3,2 ms |
+| p95 | 83,2 ms | 82,0 ms |
+| p99 | 101,9 ms | 98,8 ms |
+| p99 mín–máx | 99,8–103,3 ms | 96,9–99,5 ms |
+| req/s mín–máx | 2.783–3.017 | 3.062–3.464 |
+| p99 `get-product` | 96,0 ms | 93,9 ms |
+| p99 `shape=label` | 93,7 ms | 91,7 ms |
+| p99 `cards` | 116,2 ms | 104,3 ms |
+| p99 `showcase` | 87,7 ms | 87,2 ms |
+| p99 `PATCH` | 113,0 ms | 105,6 ms |
+| RSS ocioso | 258 MiB | 279 MiB |
+| RSS depois da carga | 425 MiB | 514 MiB |
+| pico de RSS | 425 MiB | 515 MiB |
+| heap reservado depois | 75 MiB | 146 MiB |
+| `gc_count` | 462 | 190 |
+| req/s quente (2ª execução) | 8.674 | 14.634 |
+| p95 quente | 53,6 ms | 5,9 ms |
+
+**Leitura:** diferença pequena na cauda (p99 ~3 ms), +~11% req/s, 2,4x menos coletas e +89 MiB de RSS com G1. A cauda
+(~80 ms de p95 até no `showcase`, que não toca no banco) é fila de CPU com 50 VUs em 2 CPUs, não pausa de GC. A medição
+quente (uma execução por coletor) favoreceu muito o G1 (14.634 contra 8.674 req/s), mas é um ponto só: inconclusivo.
+Para reproduzir: seção "Resultados" do README do repo -java.
+
+**Swagger (OpenAPI de `/openapi/v1.json` nos dois):** `ProductCard` tem `id`, `price` e `title`; `/api/diagnostics/memory`
+e `/api/diagnostics/mapping-cost` sem `security` (sem cadeado). Observação: no Java o schema do `ProductCard` não marca
+`required`; no .NET marca `id`, `title`, `price`. Conferi o documento OpenAPI que a UI renderiza; não abri a UI.
