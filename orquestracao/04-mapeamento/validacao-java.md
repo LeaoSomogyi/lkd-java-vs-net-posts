@@ -127,3 +127,50 @@ Fora do código: o repo foi criado vazio e o primeiro push foi o da `feat/mapeam
 **branch padrão**. O proxy desta sessão não permite alterar configuração do repo: o Leão precisa rodar
 `gh repo edit LeaoSomogyi/lkd-mapeamento-4-java --default-branch main`. Lição para os próximos posts: fazer o
 primeiro push na `main` com um commit mínimo (LICENSE + README curto) antes de criar a branch de feature.
+
+## Revisão 2: incertezas
+
+Escopo (branch `feat/automapper-memoria`): `/health` com `"mapper":"mapstruct"`, peça 6
+(`DiagnosticsController` + `MemoryDiagnostics`, DTOs `MemorySnapshot` e `MappingCost`), testes novos
+(`DiagnosticsApiTest`, `MemoryDiagnosticsTest`, mais um teste no `OpenApiTest` e o `/health` no `ProductControllerTest`),
+`smoke.sh`/`load.js` da Revisão 2 (copiados com `cp`, conferidos byte a byte contra a spec, `+x` mantido, `bash -n` OK)
+e o README reescrito para o lado .NET com AutoMapper. Mappers MapStruct não mudaram. Mesma checagem de antes: `javac`
+sem classpath (só símbolos ausentes). As APIs de JDK da peça 6 foram exercitadas num programa avulso no JDK 21 local:
+`getTotalThreadAllocatedBytes`, `getCurrentThreadAllocatedBytes`, `/proc/self/status` (`VmRSS`/`VmHWM`) e os
+`GarbageCollectorMXBean` (G1: Young, Concurrent, Old).
+
+Incertezas, da mais para a menos provável de quebrar:
+
+1. **Divergência com a spec/orquestrador sobre o heap (documentação, não código).** A spec diz "JVM usa
+   `MaxRAMPercentage=25` (~256 MB)", mas o `Dockerfile` da série (desde o post #1) define
+   `JAVA_TOOL_OPTIONS="-XX:MaxRAMPercentage=75.0"` → teto de ~768 MB com `mem_limit: 1g`. NÃO mexi no Dockerfile
+   ("não mexer, só documentar"). O README explica os dois números (padrão da JVM 25% x 75% do Dockerfile). O log de
+   startup `Memory: max heap = ... MiB, GC = [...]` dá o valor real: conferir no "Logs do app" do CI e colar no README.
+   Se o Leão quiser comparar com o padrão da JVM, é só tirar a linha do Dockerfile (muda o resultado de RAM).
+2. **Asserts de `bytesPerOp > 0`** no smoke (`iterations=1000`). Com 1000 de aquecimento, o laço ainda roda em
+   interpretador/C1 e aloca. Risco teórico: o C2 fazer *escape analysis* e eliminar as alocações em N grandes
+   (`bytesPerOp` cairia). O `CatalogEntryView` escapa para o `checksum` só pelo `totalStock()`, então a eliminação é
+   possível em parte; a lista, os `VariantView` e o `String` da data devem continuar alocando. Os testes Java exigem
+   só `bytesPerOp >= 0`.
+3. **`getTotalThreadAllocatedBytes()`** (JDK 21+) com plano B (soma de `getThreadAllocatedBytes(getAllThreadIds())`)
+   no próprio código, para o caso de -1/`UnsupportedOperationException`. O plano B subconta threads que já morreram.
+4. **springdoc com `@Tag(name = "Diagnostics")` na classe**: `OpenApiTest` espera `tags[0] == "Diagnostics"` nos dois
+   endpoints e os schemas `MemorySnapshot` (com `rssBytes`) e `MappingCost` (com `bytesPerOp`) em `components.schemas`.
+5. **Tipos no JSON**: os campos de `/memory` são `long`. No teste, o `Map` do Jackson pode trazer `Integer` ou `Long`,
+   e ambos são aceitos. `bytesPerOp`/`nsPerOp` são `double` com 1 casa via `BigDecimal.setScale(1, HALF_UP)`: um
+   valor inteiro sai como `312.0` (número).
+6. **`@EventListener(ApplicationReadyEvent.class)`** num `@Service`: roda nos `@SpringBootTest` também (só loga).
+7. **`peakRssBytes >= rssBytes`**: o parse usa `max(VmHWM, VmRSS)` para não depender da ordem das leituras.
+
+Decisões:
+- `iterations` ausente → 10000; fora de [1, 1000000] é ajustado, sem erro (`0` e `-5` → 1). Não numérico → 400 padrão do Spring.
+- O aquecimento é `min(N, 1000)` chamadas não medidas. A medição usa `getCurrentThreadAllocatedBytes()` antes e
+  depois do laço (thread da requisição) e `System.nanoTime()`.
+- `MemoryDiagnostics` reusa `HealthController.STACK`/`MAPPER` (uma fonte só para `stack` e `mapper`).
+- Diagnostics sem auth: o interceptor só cobre `/api/products/**`, então nenhuma exclusão foi necessária
+  (o comentário do `WebConfig` foi atualizado).
+
+JSON exato (formato):
+- `/health`: `{"status":"UP","stack":"spring-boot-4","mapper":"mapstruct"}`
+- `/api/diagnostics/memory`: `{"stack":"spring-boot-4","mapper":"mapstruct","rssBytes":<long>,"peakRssBytes":<long>,"heapUsedBytes":<long>,"heapCommittedBytes":<long>,"totalAllocatedBytes":<long>,"gcCount":<long>,"uptimeMs":<long>}`
+- `/api/diagnostics/mapping-cost?iterations=1000`: `{"mapper":"mapstruct","iterations":1000,"bytesPerOp":<double 1 casa>,"nsPerOp":<double 1 casa>,"checksum":7000}`

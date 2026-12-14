@@ -30,7 +30,7 @@ Escrita em 14/12/2026 (publicação prevista: terça, 15/12/2026). Versões conf
 | Microsoft.AspNetCore.OpenApi / Mvc.Testing | **10.0.15** | validadas nos posts 2 e 3 |
 | Swashbuckle.AspNetCore.SwaggerUI | **11.0.1** | só a UI |
 | xunit / runner / Test.Sdk | 2.9.3 / 3.1.4 / 17.14.1 | iguais aos posts anteriores |
-| AutoMapper | **16.3.0** (05/11/2026) | mapper principal do .NET. Última linha com net10.0 garantido e todas as correções de segurança (CVE-2026-32933 e os 2 DoS de `MaxDepth`); a 17.0.0 mira .NET 11. Licença dual (RPL 1.5 + comercial); **sem chave**: só um WARNING no log (categoria `LuckyPennySoftware.AutoMapper.License`), comportamento idêntico |
+| AutoMapper | **16.3.0** (05/11/2026) | mapper principal do .NET. Tem todas as correções de segurança (CVE-2026-32933 e os 2 DoS de `MaxDepth`) e as APIs foram conferidas no código-fonte da tag `v16.3.0`. A 17.0.0 (12/11/2026) também suporta net10.0 (TFMs net10.0, netstandard2.0, net471; a única mudança é mirar o .NET 11 e largar net8/net9): subir para ela é um bump sem mudança de API esperada, fica para depois do post. Licença dual (RPL 1.5 + comercial); **sem chave**: só um WARNING no log (categoria `LuckyPennySoftware.AutoMapper.License`), comportamento idêntico |
 
 ## Revisão 2 — AutoMapper no .NET + consumo de RAM (manda sobre o resto da spec)
 

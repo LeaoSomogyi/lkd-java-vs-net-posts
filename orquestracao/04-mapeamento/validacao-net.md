@@ -159,3 +159,136 @@ Achado do agente que vale para o post (conferido no código-fonte do Mapperly e 
 
 Fora do código: branch padrão ficou `feat/mapeamento` (ver validacao-java.md). O Leão precisa rodar
 `gh repo edit LeaoSomogyi/lkd-mapeamento-4-net --default-branch main`.
+
+## Revisão 2: incertezas
+
+Revisão 2 (AutoMapper 16.3.0 principal + Mapperly baseline + peça 6 de RAM), branch `feat/automapper-memoria`. Escrita
+de novo SEM SDK/NuGet/Docker. Compensação: clonei o código-fonte do **AutoMapper na tag `v16.3.0`**
+(github.com/LuckyPennySoftware/AutoMapper) no scratchpad e conferi as APIs, como na versão 1 com o Mapperly.
+`scripts/smoke.sh` e `perf/load.js` novos copiados com `cp` do scratchpad (`cmp` ok, `+x`, `bash -n` ok).
+
+### Conferido no código-fonte do AutoMapper 16.3.0 (não é mais incerteza)
+
+- **`AddAutoMapper(this IServiceCollection, Action<IMapperConfigurationExpression>)`** existe (namespace
+  `Microsoft.Extensions.DependencyInjection`). Registra `IConfigurationProvider` como **singleton**
+  (`new MapperConfiguration(options.Value, loggerFactory)`) e `IMapper` como **transient** (padrão). TFMs do pacote:
+  `netstandard2.0;net8.0;net9.0;net10.0`. Dependências: `Microsoft.Extensions.Logging.Abstractions`/`Options` `[10.0.0, )`
+  e `Microsoft.IdentityModel.JsonWebTokens` `[8.14.0, )` (para validar a chave).
+- **`IMapperConfigurationExpression.LicenseKey`** existe. Chave resolvida em ordem: `cfg.LicenseKey` →
+  env `AUTOMAPPER_LICENSE_KEY` → env `LUCKYPENNY_LICENSE_KEY` (vazio = ausente). Sem chave: `LogWarning` na categoria
+  `LuckyPennySoftware.AutoMapper.License` com o texto citado no README (seção 11). A validação roda numa thread
+  própria e "is logging-only — it gates no mapping behavior".
+- **`MapperConfiguration(Action<IMapperConfigurationExpression>, ILoggerFactory)`**: o `ILoggerFactory` é obrigatório
+  (os testes usam `NullLoggerFactory.Instance`).
+- **`ForCtorParam(string, Action<ICtorParamConfigurationExpression<TSource>>)`**: o nome é comparado EXATAMENTE com o
+  `ParameterInfo.Name` (`IsConfigured` e `ctorMap[CtorParamName]`). Num record posicional o parâmetro é `"Title"`, não
+  `"title"` → usei `nameof(CatalogEntryView.Title)`. **Divergência da spec**, que escrevia `ForCtorParam("title", ...)`:
+  com minúscula, `ConstructorMap[...]` devolve `null` e a montagem lança `AutoMapperConfigurationException`.
+- **Achatamento em parâmetro de construtor**: `MapDestinationCtorToSource` usa o mesmo `MapDestinationPropertyToSource`
+  (convenções + flattening) das propriedades → `SupplierName`/`SupplierCountry` sem configuração.
+- **Propriedades que casam com parâmetro do construtor NÃO são reatribuídas** num objeto novo
+  (`TypeMapPlanBuilder`: `_initialDestination.IfNullElse(default, property)`), e a validação as ignora
+  (`ConfigurationValidator`). Então a `ReleaseDate` formatada no `ForCtorParam` não é sobrescrita pelo `ToString()` da cultura.
+- **Construtores considerados**: todos com `ParametersCount > 0`, públicos E não públicos (`GetDeclaredConstructors`),
+  ordenados do maior para o menor. Num record o construtor de cópia protegido também entra (por isso o erro do
+  "parâmetro sem origem" pode sair na montagem; o teste embrulha construção + validação no `Assert.Throws`).
+- **`ForAllMembers` devolve `void`** (não dá para encadear `.ForMember` depois, como no snippet da spec) → os
+  `Ignore` vêm antes e o `ForAllMembers` fecha a cadeia.
+- **`Condition` e o `decimal?`** (`TypeMapPlanBuilder.CreatePropertyMapFunc`): a condição recebe o valor resolvido da
+  ORIGEM se `Condition.Parameters[2].Type.IsAssignableFrom(resolvedValue.Type)`; senão, o valor JÁ MAPEADO. Com
+  `ForAllMembers` o `TMember` é `object` → recebe o `decimal?` (null) → o PATCH NÃO zera. Com `ForMember(d => d.Price,
+  o => o.Condition(...))` o `TMember` é `decimal` → recebe o convertido (0) → zeraria. Por isso **usei a versão
+  `ForAllMembers` + `Condition` da spec, sem `PreCondition`**; o teste `PatchMappingTests.ApplyPatch_null_decimal_does_not_zero_the_price`
+  (dois mappers, `{stock}` e depois `{name}`) confirma no CI. Plano B documentado no README: `PreCondition` por membro.
+- **`ConvertUsing(Expression<Func<TSource, TDestination>>)`** é a única sobrecarga com lambda de 1 parâmetro → um
+  `switch` expression dentro dela é **CS8514** (não compila). → `ConvertUsing(s => ToAvailability(s))` com o `switch`
+  num método estático. **Divergência da spec** (que sugeria o `switch` inline).
+- **`ProjectTo<TDestination>(this IQueryable, IConfigurationProvider, params Expression<Func<TDestination, object>>[])`**
+  (namespace `AutoMapper.QueryableExtensions`) → `query.ProjectTo<ProductCard>(mapper.ConfigurationProvider)`.
+- **`IMapper.Map(object source, Type sourceType, Type destinationType)`** existe; par sem `CreateMap` em runtime →
+  `AutoMapperMappingException("Missing type map configuration or unsupported mapping.")`.
+- **Quando compila**: o construtor do `MapperConfiguration` "sela" os `TypeMap`s (monta as expressões); o
+  `Expression.Compile()` acontece na 1ª chamada de cada par (ou em `CompileMappings()`); o `AssertConfigurationIsValid()`
+  faz um dry-run dos `TypeMap`s. O README diz isso (corrigi a minha 1ª redação, que dizia que a validação compilava).
+- **Mensagem do `AutoMapperConfigurationException`** (com `Errors`): "Unmapped members were found. Review the types and
+  members below..." + `Unmapped properties:` + nomes. Citada no README (seção 7) e conferida em teste por trechos.
+- Nenhum tipo público do namespace raiz `AutoMapper` colide com os nossos (`IObjectMapper` do AutoMapper fica em
+  `AutoMapper.Internal.Mappers`).
+
+### Incertezas (da mais para a menos provável de quebrar)
+
+1. **`ProjectTo<ProductCard>` traduzido pelo LINQ3 do driver** (teste `CardsProjectionTests.Projection_becomes_a_project_stage_in_mongo`
+   com `automapper` + smoke `/cards`). Premissa: o AutoMapper gera `Select(x => new ProductCard { Id = x.Id, Price = x.Price,
+   Title = x.Name })` (`MemberInit` sobre o construtor sem parâmetros) sem `?? ""` nem checagens extras de null que o LINQ3
+   não traduza. Se aparecer algo como `x.Id == null ? null : x.Id` o LINQ3 provavelmente traduz (`$cond`); se o
+   `ToString()` devolver mensagem de erro, o teste mostra o texto. Plano B: `.ForMember(d => d.Id, o => o.MapFrom(s => s.Id!))`
+   ou `CreateProjection` dedicado. (Para o AutoMapper, o teste NÃO exige ausência de `$ifNull`.)
+2. **Registro de `ProductCard`/`ProductLabel` (records com `required`/`init`) via `Map`**: o AutoMapper cria com
+   `new ProductCard()` (o construtor carrega `[Obsolete(error)]`/`[CompilerFeatureRequired]` por causa do `required`,
+   o que só vale para o compilador) e atribui propriedades `init` por `Expression.Assign`. Esperado ok (init é setter no IL).
+3. **`AssertConfigurationIsValid` no startup com os records** (o `CatalogEntryView` posicional tem também o construtor
+   de cópia protegido; o positional de 10 parâmetros é tentado primeiro e resolve). Se falhar, a API não sobe e TODOS
+   os testes HTTP quebram; o `AutoMapperConfigurationTests.Profiles_of_the_api_are_valid` mostra a mensagem.
+4. **`[Tags]` "Diagnostics" no OpenAPI**: assumi que o gerador nativo usa o nome do controller como tag por padrão
+   (`OpenApiTests.Diagnostics_are_documented_without_security_under_their_own_tag`). Plano B: `[Tags("Diagnostics")]`
+   no controller ou remover a asserção da tag.
+5. **`InvalidMapperSelectionTests`**: `UseSetting("App:Mapper","xyz")` chega ao `AddLkdMapping` (lição do post #2) e
+   a exceção aparece no `CreateClient()` (`exception.ToString()` contém "App:Mapper inválido: 'xyz'"). Se o
+   `WebApplicationFactory` embrulhar/engolir diferente ou o `Dispose` lançar depois de um startup falho, ajustar.
+6. **`Assert.Equal(Expected, raw)` do showcase com AutoMapper** (texto exato, ordem das chaves): o STJ serializa pela
+   ordem das propriedades do record, então deve sair igual ao Mapperly; o `Variants` sai de uma `List<VariantView>`.
+7. **`AutoMapperRegistrationTests`**: `IMapper` transient (duas instâncias diferentes) e mesmo `ConfigurationProvider`
+   (o mesmo singleton resolvido da raiz). Conferido no `AddAutoMapperClasses`.
+8. **`/proc/self/status` no runner e no container** (`rssBytes > 0` no teste quando o arquivo existe; smoke exige
+   `peakRssBytes >= rssBytes`). `VmHWM >= VmRSS` por definição.
+9. **`mapping-cost` com `nsPerOp`/`bytesPerOp` > 0** depois de `Math.Round(x, 1)`: com 1000 iterações do showcase, os dois
+   mappers alocam centenas de bytes por operação (view + lista + strings) e levam bem mais que 0,05 ns. Sem risco real.
+10. **`GeneratedCodeTests.Mapperly_is_not_a_runtime_dependency_but_AutoMapper_is`**: agora exige `"AutoMapper"` nas
+    referências do assembly da API (o `AutoMapperProductMapping` usa `IMapper`). Esperado ok.
+11. **Namespace `Lkd.Mapeamento.Api.Mapping.AutoMapper`** (pasta exigida pela spec) tem o mesmo nome do namespace da
+    biblioteca. Os `using AutoMapper;` ficam no topo dos arquivos (escopo global, resolvem para a biblioteca) e não
+    há nome qualificado `AutoMapper.X` dentro de `Lkd.Mapeamento.Api.Mapping.*`. Se algum CS0234/CS0246 aparecer,
+    usar `global::AutoMapper` ou renomear o namespace para `...Mapping.AutoMapping`.
+12. **Warning de licença nos testes**: filtrado com `ConfigureLogging(l => l.AddFilter("LuckyPennySoftware.AutoMapper.License", LogLevel.None))`
+    no `ApiFactory`; os testes unitários usam `NullLoggerFactory`. Na API e no Docker o warning aparece (é conteúdo):
+    conferir no passo "Logs do app" do CI.
+
+### Decisões de design (Revisão 2)
+
+- `IProductMapping` (pasta `Mapping/`) com `Name`, `ToResponse`, `ToEntity`, `ApplyPatch`, `ToShape`, `ProjectToCard`,
+  `ToView`. Implementações: `Mapping/AutoMapper/AutoMapperProductMapping.cs` (recebe `IMapper`) e
+  `Mapping/Mapperly/MapperlyProductMapping.cs` (os mappers gerados da versão 1, movidos para `Mapping/Mapperly/`, com o
+  `MapperRegistry` montado dentro dele). O `IObjectMapper` saiu do container (só existe dentro do baseline).
+- `Configuration/MappingConfiguration.AddLkdMapping(configuration)`: `AddAutoMapper` SEMPRE + `IProductMapping` singleton
+  por `App:Mapper` (`Trim().ToLowerInvariant()`); valor desconhecido → `InvalidOperationException("App:Mapper inválido: '<x>'. Use 'automapper' (padrão) ou 'mapperly'.")`.
+- `Program.cs`: `AssertConfigurationIsValid()` depois do `Build()` se `App:ValidateMappings` (padrão `true`, lido com
+  `Configuration.GetValue(..., true)`), e um `LogInformation` com `TotalAvailableMemoryBytes` (MiB), `IsServerGC`,
+  `LatencyMode` e o mapper ativo. O warning de licença NÃO é filtrado na API.
+- `MongoProductRepository.CardsQuery(products, limit, mapping)` = `mapping.ProjectToCard(products.OrderBy(Id).Take(limit))`;
+  o repository recebe `IProductMapping` no construtor. O fake em memória usa o mesmo `CardsQuery`.
+- Peça 6: `Services/MemoryDiagnostics` (singleton) + `Controllers/DiagnosticsController` (síncrono no `mapping-cost`,
+  porque o contador de alocação é por thread). `iterations` = `Math.Clamp(iterations ?? 10000, 1, 1000000)`; não numérico
+  → 400 de validação padrão. `bytesPerOp`/`nsPerOp` = `Math.Round(..., 1)` (double).
+- Compose: `App__Mapper: ${APP_MAPPER:-automapper}` e `AUTOMAPPER_LICENSE_KEY: ${AUTOMAPPER_LICENSE_KEY:-}` (vazio =
+  ausente para o AutoMapper) no app; `STACK: ${STACK:-aspnetcore-10}` no k6. README manda passar `APP_MAPPER` também no
+  `docker compose run` do k6, para o compose não recriar o app com o mapper padrão.
+- Testes: `ApiFactory` (AutoMapper; `UseSetting("App:Mapper", ...)` + troca explícita do `IProductMapping` em
+  `ConfigureTestServices`) e `MapperlyApiFactory`. Suítes HTTP de showcase, shapes, cards, PATCH e diagnóstico viraram
+  classes base genéricas abstratas com uma derivada por factory; unitários com `[MemberData(nameof(TestMappings.Names))]`.
+  `TestMappings.Configuration` = um `MapperConfiguration` estático com os mesmos profiles.
+
+### Paridade da Revisão 2 (o orquestrador confere)
+
+- `/health`: `{"status":"UP","stack":"aspnetcore-10","mapper":"automapper"}` (com `App__Mapper=mapperly`: `"mapper":"mapperly"`;
+  o `stack` NÃO muda, só o `STACK` do k6 vira `aspnetcore-10-mapperly`).
+- `/api/diagnostics/memory`: `{"stack":"aspnetcore-10","mapper":"automapper","rssBytes":<long>,"peakRssBytes":<long>,"heapUsedBytes":<long>,"heapCommittedBytes":<long>,"totalAllocatedBytes":<long>,"gcCount":<long>,"uptimeMs":<long>}`
+  (nessa ordem, camelCase, todos inteiros). `heapCommittedBytes` pode ser 0 antes da primeira coleta.
+- `/api/diagnostics/mapping-cost?iterations=1000`: `{"mapper":"automapper","iterations":1000,"bytesPerOp":<double 1 casa>,"nsPerOp":<double 1 casa>,"checksum":7000}`.
+  Padrão 10000, intervalo [1, 1000000], aquecimento `min(N, 1000)`. Se o arredondamento der inteiro, o STJ escreve
+  `456` (sem `.0`); o Java pode escrever `456.0`: igual para o `jq`.
+- OpenAPI: `/api/diagnostics/memory` e `/api/diagnostics/mapping-cost` sem `security`, tag `Diagnostics`.
+- Todo o resto do contrato da versão 1 inalterado (showcase, shapes, 400 de shape, cards, PATCH, textos de erro), agora
+  com o AutoMapper por padrão.
+
+## O que quebrou no CI da Revisão 2 (preenchido pelo orquestrador)
+
