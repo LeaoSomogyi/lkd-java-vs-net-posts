@@ -18,12 +18,18 @@ Você é um desenvolvedor Java sênior (Java 25, Spring Boot 4.x, Spring MVC —
 - Sem `_class` no Mongo (DefaultMongoTypeMapper(null)).
 - Copie `scripts/smoke.sh`, `perf/load.js` e `.github/workflows/ci.yml` do repo de referência e adapte só o necessário.
 
+## JVM no container (a partir do post #5)
+- `Dockerfile`, estágio final: `ENV JAVA_TOOL_OPTIONS="-XX:MaxRAMPercentage=75.0 -XX:+UseG1GC"`.
+- Por quê: com `cpus: "2"` e `mem_limit: 1g`, a JVM não se considera "máquina servidor" (exige ≥ 2 CPUs **e** ≥ 1792 MB) e escolhe o **SerialGC** sozinha. No post #4, o mesmo app com G1 foi de 8.674 para 14.634 req/s aquecido (mais perto do .NET), com o p99 frio praticamente igual e ~90 MiB a mais de RSS depois da carga. Os posts #1 a #4 rodaram com SerialGC; do #5 em diante, G1 fixo.
+- Confira no log de startup que o coletor é o G1 (`G1 Young Generation`, `G1 Concurrent GC`, `G1 Old Generation`), não `Copy`/`MarkSweepCompact`. Se o post tiver diagnóstico de memória, logue o heap máximo e o coletor no startup (como o `MemoryDiagnostics` do post #4).
+- README: na seção de performance, uma linha dizendo que o container usa G1 explicitamente e por quê (link para `posts/04-mapeamento` no repo central).
+
 ## Swagger (obrigatório)
 Siga `../lkd-java-vs-net-posts/orquestracao/_padrao/swagger.md`: UI em `/swagger`, JSON em `/openapi/v1.json`, esquema ApiKey, checagem no smoke test e link no README.
 
 ## Definição de pronto (você TEM rede e Docker aqui: use!)
 1. `mvn -B verify` verde.
-2. `docker compose up --build -d --wait mongo app` + `BASE_URL=http://localhost:8081 ./scripts/smoke.sh` verde.
+2. `docker compose up --build -d --wait mongo app` + `BASE_URL=http://localhost:8081 ./scripts/smoke.sh` verde, e o log de startup mostrando o G1.
 3. `/swagger` abre e o Authorize com `lkd-demo-key` funciona no POST.
 3.1. README completo em pt-BR, com as seções da spec.
 4. `docker compose down -v` ao final.
