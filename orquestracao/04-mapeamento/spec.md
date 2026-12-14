@@ -1,5 +1,11 @@
-# Spec compartilhada — Post #4: Mapeamento de objetos (MapStruct x AutoMapper, com o Mapperly de baseline)
+# Spec compartilhada — Post #4: Mapeamento de objetos (MapStruct x Mapperly, com o AutoMapper na comparação)
 
+> **Revisão 3 (14/12/2026, pedido do Leão, manda sobre as Revisões 1 e 2):** o **Mapperly volta a ser o mapper
+> principal do .NET** (funciona como o MapStruct: código gerado na compilação). O **AutoMapper fica no repo como
+> alternativa** (`App:Mapper=automapper`), porque é o mapper mais usado no .NET, e ganha **um slide extra** no post:
+> o mesmo mapeamento de objeto complexo (o showcase) nos três (MapStruct x Mapperly x AutoMapper) + a RAM e os bytes
+> por mapeamento do AutoMapper x Mapperly no mesmo app. Ver a seção **"Revisão 3"** abaixo.
+>
 > **Revisão 2 (14/12/2026, pedido do Leão):** o lado .NET passa a usar o **AutoMapper 16.3.0** como mapper
 > principal (o público .NET conhece o AutoMapper; o Mapperly fica só como **baseline de memória**, ligado por
 > configuração). Entra uma 6ª peça: **consumo de RAM**, o ponto que sempre aparece quando se fala de AutoMapper.
@@ -13,7 +19,7 @@ Onde a stack se comporta diferente **de propósito** (é o conteúdo do post), a
 
 Repos:
 - `lkd-mapeamento-4-java` → Java 25, **Spring Boot 4.2.0** (Spring Framework 7.1, Spring MVC, NÃO WebFlux), Maven, **MapStruct 1.6.3**
-- `lkd-mapeamento-4-net` → .NET 10 (net10.0), ASP.NET Core MVC com Controllers (SEM Minimal API), **AutoMapper 16.3.0** (principal) + **Riok.Mapperly 4.3.1** (baseline, `App:Mapper=mapperly`)
+- `lkd-mapeamento-4-net` → .NET 10 (net10.0), ASP.NET Core MVC com Controllers (SEM Minimal API), **Riok.Mapperly 4.3.1** (principal, padrão) + **AutoMapper 16.3.0** (comparação, `App:Mapper=automapper`)
 
 Escrita em 14/12/2026 (publicação prevista: terça, 15/12/2026). Versões conferidas na web nesse dia (fontes no fim).
 
@@ -32,7 +38,39 @@ Escrita em 14/12/2026 (publicação prevista: terça, 15/12/2026). Versões conf
 | xunit / runner / Test.Sdk | 2.9.3 / 3.1.4 / 17.14.1 | iguais aos posts anteriores |
 | AutoMapper | **16.3.0** (05/11/2026) | mapper principal do .NET. Tem todas as correções de segurança (CVE-2026-32933 e os 2 DoS de `MaxDepth`) e as APIs foram conferidas no código-fonte da tag `v16.3.0`. A 17.0.0 (12/11/2026) também suporta net10.0 (TFMs net10.0, netstandard2.0, net471; a única mudança é mirar o .NET 11 e largar net8/net9): subir para ela é um bump sem mudança de API esperada, fica para depois do post. Licença dual (RPL 1.5 + comercial); **sem chave**: só um WARNING no log (categoria `LuckyPennySoftware.AutoMapper.License`), comportamento idêntico |
 
-## Revisão 2 — AutoMapper no .NET + consumo de RAM (manda sobre o resto da spec)
+## Revisão 3 — Mapperly principal, AutoMapper como comparação (manda sobre a Revisão 2)
+
+### O que muda
+- **Padrão do .NET:** `App:Mapper=mapperly` (`AppOptions.Mapper`, `appsettings.json`, compose `App__Mapper: ${APP_MAPPER:-mapperly}`).
+  `automapper` continua válido (mesma API, mesmos testes nos dois modos). O `/health` e o `/api/diagnostics/*` dizem qual está ativo.
+- **k6 do .NET:** a rodada padrão (`STACK=aspnetcore-10`) é com Mapperly; a de comparação é
+  `APP_MAPPER=automapper STACK=aspnetcore-10-automapper`. O comentário do `perf/load.js` (IDÊNTICO nos dois repos)
+  passa a citar `STACK=aspnetcore-10-automapper` (único byte que muda nos scripts compartilhados; o `smoke.sh` não muda).
+- **Validação do AutoMapper no startup** (`AssertConfigurationIsValid`, `App:ValidateMappings`) continua, porque o
+  AutoMapper segue registrado sempre (é o que alimenta o modo `automapper` e os testes).
+- **Item obrigatório "pronto x à mão": volta a tabela da versão 1** (é sobre a stack principal de cada lado):
+  - Spring pronto / .NET à mão: **conversão genérica escolhida em runtime** (`ConversionService` x `MapperRegistry`
+    escrito à mão no modo Mapperly). Nota no README/artigo: o `IMapper.Map(obj, origem, destino)` do AutoMapper é o
+    equivalente pronto no .NET, para quem usa AutoMapper.
+  - .NET pronto / Spring à mão: **projeção no banco a partir do mapper** (`ProjectToCard` gerado pelo Mapperly, ou
+    `ProjectTo<T>` do AutoMapper → `$project`) x `Query.fields()` à mão.
+  - A validação em compile-time vira **"os dois têm pronto"** (MapStruct `ReportingPolicy.ERROR` x Mapperly `RMG012`
+    como erro). O AutoMapper entra no slide extra justamente aqui: ele só valida se você chamar `AssertConfigurationIsValid()`.
+- **Slide extra / seção "E o AutoMapper?"** (README -net, README -java em uma linha, artigo): a mesma peça 1
+  (showcase) escrita nos três, lado a lado (`CatalogEntryMapper.java` x `CatalogEntryMapper.cs` x `CatalogProfile.cs`),
+  com o que muda: quando o erro aparece (build x build x runtime/teste), achatamento (explícito x convenção x convenção),
+  data formatada, enum com nomes diferentes, onde o código "mora" (gerado em disco x gerado em disco x expressões
+  compiladas em memória). Mais: licença (comercial desde a 15, Community gratuita, warning sem chave, CVE da 14) e a
+  peça 6 comparando AutoMapper x Mapperly no MESMO app (RSS, heap, bytes e ns por mapeamento).
+- **Testes .NET:** quem afirmava que `automapper` é o padrão passa a afirmar `mapperly`
+  (`AutoMapperConfigurationTests.*default*`, `/health` em `ProductsTests`). As suítes continuam rodando nos dois modos.
+  `ApiFactory` = padrão (Mapperly); a factory do AutoMapper vira a "secundária" (renomear de `MapperlyApiFactory`
+  para `AutoMapperApiFactory`, ou equivalente).
+- **README -java:** o "outro lado" volta a ser o Mapperly; o AutoMapper aparece na seção "Lado a lado" e num parágrafo
+  "E o AutoMapper?" apontando para o repo -net. As seções da peça 6 e do SerialGC continuam.
+- Branch: `feat/mapperly-principal` nos dois repos; merge na `main` só com CI verde.
+
+## Revisão 2 — AutoMapper no .NET + consumo de RAM (vale onde a Revisão 3 não mudou)
 
 ### O que muda em uma frase
 O post passa a ser **MapStruct (gerado no compile-time) x AutoMapper (convenção + expressões compiladas no runtime)**,
@@ -710,7 +748,7 @@ banco (showcase) e a atualização parcial (PATCH). NÃO é benchmark definitivo
 //   BASE_URL    URL do app            (default http://localhost:8080)
 //   API_KEY     chave para setup/PATCH (default lkd-demo-key)
 //   STACK       nome do arquivo final (default: o "stack" devolvido por /health;
-//               no .NET com App__Mapper=mapperly, use STACK=aspnetcore-10-mapperly)
+//               no .NET com App__Mapper=automapper, use STACK=aspnetcore-10-automapper)
 //   RESULTS_DIR pasta do summary JSON (default perf/results)
 //
 // Objetivo: medir o CUSTO DO MAPEAMENTO (entidade -> DTO, shape escolhido em
