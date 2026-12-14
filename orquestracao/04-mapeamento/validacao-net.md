@@ -292,3 +292,24 @@ de novo SEM SDK/NuGet/Docker. Compensação: clonei o código-fonte do **AutoMap
 
 ## O que quebrou no CI da Revisão 2 (preenchido pelo orquestrador)
 
+
+**Nada.** Verde no 1º ciclo (run 49325999400 na `feat/automapper-memoria`; `main` verde no 49326983810, depois de
+um commit só de README). `dotnet test` com **162 testes** (as suítes HTTP rodam duas vezes, com AutoMapper e com
+Mapperly); smoke verde em `:8082`, inclusive a peça 6:
+`memória -> {"mapper":"automapper","rssMiB":111,"heapMiB":5}` e
+`custo do mapeamento -> {"mapper":"automapper","iterations":1000,"bytesPerOp":424,"nsPerOp":2168.2,"checksum":7000}`.
+
+Incertezas resolvidas pelo CI:
+1. **`ProjectTo<ProductCard>` traduzido pelo LINQ3**: `CardsProjectionTests.Projection_becomes_a_project_stage_in_mongo`
+   passou para os dois mappers e o `/cards` passou no smoke contra o Mongo real.
+2. **PATCH com `ForAllMembers` + `Condition`**: `PatchMappingTests.ApplyPatch_null_decimal_does_not_zero_the_price`
+   passou com o AutoMapper (o `TMember` é `object`, então a condição recebe o `decimal?` original). O plano B com
+   `PreCondition` não foi necessário; a armadilha do `ForMember(...Condition)` por membro continua no README.
+3. **`AssertConfigurationIsValid()` no startup** com os records: a API subiu nos dois modos.
+4. Warning de licença, texto real no log do app (Docker):
+   `warn: LuckyPennySoftware.AutoMapper.License[0] You do not have a valid license key for the Lucky Penny software AutoMapper. This is allowed for development and testing scenarios. If you are running in production you are required to have a licensed version. Please visit https://luckypennysoftware.com to obtain a valid license.`
+
+Log de startup no container: `Memória: heap máximo disponível 768 MiB (TotalAvailableMemoryBytes), Server GC True,
+modo de latência Interactive, mapper automapper` (no job de testes, sem limite: 15983 MiB e Workstation GC). Comparar
+com o SerialGC do Java (ver validacao-java.md): os dois limitam o heap a ~75% do container, mas o .NET mantém o
+Server GC com 2 CPUs e a JVM cai no Serial.

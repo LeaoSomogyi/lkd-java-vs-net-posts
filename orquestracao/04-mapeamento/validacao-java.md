@@ -174,3 +174,19 @@ JSON exato (formato):
 - `/health`: `{"status":"UP","stack":"spring-boot-4","mapper":"mapstruct"}`
 - `/api/diagnostics/memory`: `{"stack":"spring-boot-4","mapper":"mapstruct","rssBytes":<long>,"peakRssBytes":<long>,"heapUsedBytes":<long>,"heapCommittedBytes":<long>,"totalAllocatedBytes":<long>,"gcCount":<long>,"uptimeMs":<long>}`
 - `/api/diagnostics/mapping-cost?iterations=1000`: `{"mapper":"mapstruct","iterations":1000,"bytesPerOp":<double 1 casa>,"nsPerOp":<double 1 casa>,"checksum":7000}`
+
+## O que quebrou no CI da Revisão 2 (preenchido pelo orquestrador)
+
+**Nada.** Verde no 1º ciclo (run 49325988306 na `feat/automapper-memoria`; `main` verde no 49326975531, depois de
+um commit só de README). `mvn -B verify` com **82 testes**; smoke verde em `:8081`, inclusive a peça 6:
+`memória -> {"mapper":"mapstruct","rssMiB":219,"heapMiB":44}` e
+`custo do mapeamento -> {"mapper":"mapstruct","iterations":1000,"bytesPerOp":576.0,"nsPerOp":2679.2,"checksum":7000}`
+(1000 iterações com o JIT ainda frio: só ordem de grandeza; o k6 mede com 100000).
+
+**Achado (incerteza 1 resolvida, e é conteúdo):** o log de startup no container (`cpus: "2"`, `mem_limit: 1g`) saiu
+`Memory: max heap = 778502144 bytes (742 MiB), GC = [Copy, MarkSweepCompact], availableProcessors = 2`.
+O heap é 75% do limite (o `MaxRAMPercentage=75` do Dockerfile da série, não os 25% do padrão), e o coletor é o
+**SerialGC**: a ergonomia da JVM só escolhe o G1 em "máquina servidor" (≥ 2 CPUs **e** ≥ 1792 MB). No job de testes
+(runner sem limite, 4 CPUs) o mesmo app subiu com G1 e 3996 MiB. Isso vale para TODOS os posts da série desde o #1
+(mesmo Dockerfile) e pode explicar parte da cauda de latência do Java (p99) medida nos posts 2 e 3. Documentado no
+README; o Dockerfile não foi mudado. **Sugestão para o Leão decidir:** testar `-XX:+UseG1GC` numa rodada extra do k6.
