@@ -190,3 +190,42 @@ O heap é 75% do limite (o `MaxRAMPercentage=75` do Dockerfile da série, não o
 (runner sem limite, 4 CPUs) o mesmo app subiu com G1 e 3996 MiB. Isso vale para TODOS os posts da série desde o #1
 (mesmo Dockerfile) e pode explicar parte da cauda de latência do Java (p99) medida nos posts 2 e 3. Documentado no
 README; o Dockerfile não foi mudado. **Sugestão para o Leão decidir:** testar `-XX:+UseG1GC` numa rodada extra do k6.
+
+## Revisão 3
+
+**Só README** (código Java, `scripts/smoke.sh` e testes intocados; o `perf/load.js` foi atualizado pelo orquestrador:
+o comentário agora cita `STACK=aspnetcore-10-automapper`). Branch `feat/mapperly-principal`, sem commit.
+
+O que mudou no `README.md`:
+- **Badges/intro:** novo badge "par no .NET: Mapperly 4.3"; o repo irmão volta a ser .NET 10 + Mapperly (padrão), com o
+  AutoMapper 16 como modo alternativo (`APP_MAPPER=automapper`). Intro reescrita: dois geradores em compile-time
+  (MapStruct x Mapperly) com pontos fortes diferentes; o AutoMapper entra como a outra filosofia e motiva a peça 6.
+- **Seção 1:** peça 2 = "pronto no Spring" (no .NET com Mapperly, `MapperRegistry` à mão; `IMapper.Map` do AutoMapper é
+  o equivalente pronto); peça 3 = "pronto no .NET" (`ProjectToCard` do Mapperly / `ProjectTo<T>`); peça 5 = "pronto nos
+  dois" (`ReportingPolicy.ERROR` x `RMG012`).
+- **Seção 2:** diagrama "quando o mapper nasce" com o pipeline do Mapperly (source generator → `.g.cs` → métodos
+  estáticos); texto do AutoMapper (startup) como contraste; a projeção do `/cards` no .NET cita o `ProjectToCard`.
+- **Seção 5:** tabela regra a regra MapStruct x Mapperly (`MapProperty`, `MapEnumValue`, `StringFormat`, `Use`,
+  `ToVariantView`), parágrafo com o mesmo showcase no AutoMapper; observações de enum (`RMG037`/`RMG038` x valor numérico
+  do AutoMapper).
+- **Seção 7:** a mensagem real do `RMG012` (copiada do README -net) + o bloco do AutoMapper (`AssertConfigurationIsValid`).
+- **Seção 9** (renomeada "Lado a lado com o Mapperly (e o AutoMapper)"): tabela com 3 colunas; subseções
+  "O que o Spring tem pronto" (ConversionService x MapperRegistry à mão; `IMapper` do AutoMapper),
+  "Os dois têm pronto" (validação em compile-time; AutoMapper só em runtime) e "O que o Spring não tem pronto (e tudo
+  bem)" (projeção: `ProjectToCard` gerado / `ProjectTo<T>` x `Query.fields()` à mão).
+- **Seção 10** (renomeada "E o AutoMapper? E o ModelMapper?"): parágrafo curto apontando para a seção homônima do
+  README -net (licença dual desde a 15, CVE-2026-32933 da 14, runtime); ModelMapper mantido (paralelo
+  MapStruct↔Mapperly, ModelMapper↔AutoMapper).
+- **Seções 12/13:** k6 de comparação `APP_MAPPER=automapper STACK=aspnetcore-10-automapper`; textos que diziam que o
+  .NET usa AutoMapper por padrão corrigidos. Peça 6 e o achado do SerialGC mantidos.
+- Os números do smoke do .NET em modo AutoMapper (RSS 111 MiB, 424 B/op) **não** aparecem no README -java (nada a
+  rotular).
+
+Incerteza: o link "E o AutoMapper?" aponta para o README do repo -net sem âncora (`#readme`), porque a numeração
+das seções de lá estava mudando na mesma revisão; trocar por âncora quando o README -net fechar.
+
+### O que quebrou no CI da Revisão 3 (preenchido pelo orquestrador)
+Só README. Branch verde no 1º ciclo (run 49330379098). Na `main`, o job `docker-smoke` caiu com **429 Too Many
+Requests do Maven Central** ao baixar o `spring-boot-starter-parent:4.2.0` dentro do `docker build` (infraestrutura,
+igual ao post 3); re-run do job falho: verde (run 49330843973). Link do README para a seção "E o AutoMapper?" do
+repo irmão trocado por âncora direta (`#11-e-o-automapper`).

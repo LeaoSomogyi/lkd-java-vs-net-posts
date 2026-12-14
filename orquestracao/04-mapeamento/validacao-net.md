@@ -313,3 +313,83 @@ Log de startup no container: `Memória: heap máximo disponível 768 MiB (TotalA
 modo de latência Interactive, mapper automapper` (no job de testes, sem limite: 15983 MiB e Workstation GC). Comparar
 com o SerialGC do Java (ver validacao-java.md): os dois limitam o heap a ~75% do container, mas o .NET mantém o
 Server GC com 2 CPUs e a JVM cai no Serial.
+
+## Revisão 3: mudanças e incertezas
+
+Branch `feat/mapperly-principal`. Sem SDK/NuGet/Docker no ambiente do agente: nada foi compilado aqui, o CI valida.
+`perf/load.js` e `scripts/smoke.sh` não foram tocados por mim (o `load.js` já veio atualizado pelo orquestrador).
+
+### O que mudou
+
+- **Padrão = `mapperly`:** `AppOptions.Mapper = "mapperly"`, `appsettings.json` (`"Mapper": "mapperly"`), fallback do
+  `MappingConfiguration.AddLkdMapping` (`configuration[MapperKey] ?? MapperlyProductMapping.MapperName`), compose
+  `App__Mapper: ${APP_MAPPER:-mapperly}` e o comentário do k6 no compose (`APP_MAPPER=automapper STACK=aspnetcore-10-automapper`).
+- Mensagem de `App:Mapper` inválido: `App:Mapper inválido: '<x>'. Use 'mapperly' (padrão) ou 'automapper'.`
+  (o teste `InvalidMapperSelectionTests` só confere o prefixo `App:Mapper inválido: 'xyz'`, continua valendo).
+- AutoMapper continua registrado sempre (`AddAutoMapper` incondicional) e o `AssertConfigurationIsValid()` do startup
+  continua (agora roda também no modo padrão Mapperly). Nada mudou no registro.
+- XML docs/comentários: "baseline"/"automapper (padrão)" → "mapperly (padrão)"/"comparação" em `IProductMapping`,
+  `MapperlyProductMapping`, `AutoMapperProductMapping`, `IObjectMapper`, `ProductsController`, `ProductService`,
+  `Program.cs`, `AppOptions`, `MappingConfiguration`, `.csproj`, exemplos de `HealthController`/`HealthResponse`/
+  `MappingCostResponse`. Descrição do documento OpenAPI reescrita (Mapperly principal, AutoMapper comparação); o
+  `OpenApiTests` só confere o link do repo irmão, que continua lá.
+- **Testes:** `ApiFactory` agora é Mapperly (padrão; `Mapper => MapperlyProductMapping.MapperName`, e o `else` da troca
+  explícita registra `MapperlyProductMapping`); `MapperlyApiFactory` virou **`AutoMapperApiFactory`**. Nas 5 suítes
+  HTTP duplicadas (Showcase, Shape, Cards, Patch, Diagnostics): `Mapperly<X>Tests(ApiFactory)` e
+  `AutoMapper<X>Tests(AutoMapperApiFactory)` (os nomes das classes ficaram os mesmos, só trocaram de factory).
+  `AutoMapper_is_the_default_mapper` → `Mapperly_is_the_default_mapper_and_AutoMapper_stays_registered` (confere
+  `new AppOptions().Mapper == "mapperly"`, o `IProductMapping` da factory padrão e que o `IConfigurationProvider` do
+  AutoMapper continua no container). `ProductsTests.Health_returns_UP` espera `"mapper":"mapperly"`.
+  `Mapperly_baseline_registers_the_three_shapes` → `Mapperly_mapping_registers_the_three_shapes`. `TestMappings.Names`
+  agora lista Mapperly primeiro (só ordem). Testes que usam `ApiFactory` e dependem do AutoMapper
+  (`AutoMapperRegistrationTests.Two_requests_share_the_same_configuration_provider`) continuam válidos porque o
+  AutoMapper é registrado nos dois modos.
+- **README** reenquadrado: título "ASP.NET Core 10 + Mapperly (com o AutoMapper na comparação)"; regra por regra,
+  código gerado e "Quebre o build de propósito" centrados no Mapperly (AutoMapper como subseção); "Lado a lado" com 3
+  colunas + tabela "pronto x à mão" (ConversionService x registry à mão; projeção; validação em compile-time "os dois têm
+  pronto"); "O que o .NET não tem pronto" volta a ser o `ConversionService`, com a nota do `IMapper.Map(obj, origem, destino)`;
+  nova seção 11 **"E o AutoMapper?"** (showcase nos três com trechos reais, tabela erro/achatamento/data/enum/onde mora/
+  licença, runtime do AutoMapper, 6 pegadinhas, licença/CVE, peça 6); seção 12 "AutoMapper x Mapperly no mesmo app"
+  com as rodadas `STACK=aspnetcore-10` (Mapperly) e `APP_MAPPER=automapper STACK=aspnetcore-10-automapper`. Números da
+  Revisão 2 marcados como modo AutoMapper (RSS 111 MiB, heap 5 MiB, 424 B/op, ~2,2 µs/op); Mapperly
+  _(preenchido após a validação local)_.
+
+### Incertezas (da mais para a menos provável de quebrar)
+
+1. **`using Lkd.Mapeamento.Api.Configuration;` novo no `AutoMapperConfigurationTests.cs`** (para `new AppOptions()`):
+   não vejo conflito de nomes (o arquivo usa `IConfigurationProvider` do AutoMapper e `MapperConfiguration`; o
+   namespace da API tem `MappingConfiguration`, nome diferente, e nenhum `IConfigurationProvider`). O `ApiFactory.cs`
+   já importa os dois namespaces juntos e compila. Plano B: qualificar `Lkd.Mapeamento.Api.Configuration.AppOptions`.
+2. **Warning de licença no modo Mapperly:** o README afirma que ele aparece nos dois modos, porque o startup resolve o
+   `IMapper` para o `AssertConfigurationIsValid()` (o que cria o `MapperConfiguration`). Conferir no log do
+   `docker-smoke` (agora no modo Mapperly). Se não aparecer, ajustar a frase da seção 3 e da seção 11 do README.
+3. **RSS ocioso no modo Mapperly inclui a configuração do AutoMapper** (montada pelo `AssertConfigurationIsValid()` do
+   startup; a compilação dos planos é lazy e não acontece). Documentado no README como ressalva, com a sugestão de
+   `App__ValidateMappings=false` para um Mapperly "puro". Não mudei o comportamento (a spec manda manter a validação).
+   Decisão do orquestrador se a rodada do k6 com Mapperly deve usar `App__ValidateMappings=false`.
+4. O log de startup citado no README (`... mapper automapper`) é o da Revisão 2; no CI da Revisão 3 ele deve sair
+   `mapper mapperly` com o mesmo heap (768 MiB) e Server GC True. Trocar a linha se o orquestrador quiser o log novo.
+5. O link do `CatalogEntryMapper.java` no README aponta para `blob/main` do repo Java: só resolve depois do merge do
+   repo irmão (o arquivo já existe na `main` desde a versão 1, então deve resolver já).
+
+### Paridade com o Java (Revisão 3)
+
+- `/health` no .NET: `{"status":"UP","stack":"aspnetcore-10","mapper":"mapperly"}` (com `APP_MAPPER=automapper`:
+  `"mapper":"automapper"`; o `stack` não muda). Java: `"mapper":"mapstruct"`.
+- `/api/diagnostics/*` com `"mapper":"mapperly"` por padrão. Resto do contrato inalterado.
+- O README -java deve citar a rodada de comparação `STACK=aspnetcore-10-automapper` (o `load.js` já cita).
+
+## O que quebrou no CI da Revisão 3 (preenchido pelo orquestrador)
+
+
+**Nada de código.** Verde no 1º ciclo (run 49330386104 na `feat/mapperly-principal`; `main` verde no 49330848728).
+`dotnet test` com **162 testes** (suítes HTTP nos dois modos); smoke verde em `:8082`, agora no modo padrão Mapperly:
+`memória -> {"mapper":"mapperly","rssMiB":108,"heapMiB":4}` e
+`custo do mapeamento -> {"mapper":"mapperly","iterations":1000,"bytesPerOp":312,"nsPerOp":773.5,"checksum":7000}`.
+Log do container: `Memória: heap máximo disponível 768 MiB (TotalAvailableMemoryBytes), Server GC True, ..., mapper mapperly`.
+
+Ajuste do orquestrador antes do push (incerteza 3 do agente): o `AssertConfigurationIsValid()` do startup passou a
+rodar **só no modo `automapper`**. Antes, rodava nos dois e montava a configuração do AutoMapper também no modo
+Mapperly, o que contaminaria o RSS do baseline. Confirmado no CI: no modo Mapperly o warning de licença do AutoMapper
+**não aparece** mais no log (a configuração nem é montada). A validação dos profiles nos dois modos continua no
+`AutoMapperConfigurationTests`. README e comentários ajustados (seções 3, 7, 11 e 12).
