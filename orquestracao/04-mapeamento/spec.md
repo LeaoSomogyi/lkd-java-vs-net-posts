@@ -1,4 +1,10 @@
-# Spec compartilhada — Post #4: Mapeamento de objetos (MapStruct x Mapperly, e o AutoMapper)
+# Spec compartilhada — Post #4: Mapeamento de objetos (MapStruct x AutoMapper, com o Mapperly de baseline)
+
+> **Revisão 2 (14/12/2026, pedido do Leão):** o lado .NET passa a usar o **AutoMapper 16.3.0** como mapper
+> principal (o público .NET conhece o AutoMapper; o Mapperly fica só como **baseline de memória**, ligado por
+> configuração). Entra uma 6ª peça: **consumo de RAM**, o ponto que sempre aparece quando se fala de AutoMapper.
+> Onde o texto da versão 1 conflitar com a seção **"Revisão 2"** logo abaixo, vale a Revisão 2. Os blocos
+> `scripts/smoke.sh` e `perf/load.js` no fim desta spec JÁ são os da Revisão 2.
 
 Série: "ASP.NET Core vs Spring Boot" (LinkedIn) do Leão Somogyi (GitHub: LeaoSomogyi).
 Objetivo: NÃO dizer qual é melhor, e sim mostrar os pontos fortes de cada stack. Os dois repos implementam
@@ -7,7 +13,7 @@ Onde a stack se comporta diferente **de propósito** (é o conteúdo do post), a
 
 Repos:
 - `lkd-mapeamento-4-java` → Java 25, **Spring Boot 4.2.0** (Spring Framework 7.1, Spring MVC, NÃO WebFlux), Maven, **MapStruct 1.6.3**
-- `lkd-mapeamento-4-net` → .NET 10 (net10.0), ASP.NET Core MVC com Controllers (SEM Minimal API), **Riok.Mapperly 4.3.1**
+- `lkd-mapeamento-4-net` → .NET 10 (net10.0), ASP.NET Core MVC com Controllers (SEM Minimal API), **AutoMapper 16.3.0** (principal) + **Riok.Mapperly 4.3.1** (baseline, `App:Mapper=mapperly`)
 
 Escrita em 14/12/2026 (publicação prevista: terça, 15/12/2026). Versões conferidas na web nesse dia (fontes no fim).
 
@@ -24,9 +30,159 @@ Escrita em 14/12/2026 (publicação prevista: terça, 15/12/2026). Versões conf
 | Microsoft.AspNetCore.OpenApi / Mvc.Testing | **10.0.15** | validadas nos posts 2 e 3 |
 | Swashbuckle.AspNetCore.SwaggerUI | **11.0.1** | só a UI |
 | xunit / runner / Test.Sdk | 2.9.3 / 3.1.4 / 17.14.1 | iguais aos posts anteriores |
-| AutoMapper | **NÃO entra no código** | só no README/artigo (ver "E o AutoMapper?") |
+| AutoMapper | **16.3.0** (05/11/2026) | mapper principal do .NET. Última linha com net10.0 garantido e todas as correções de segurança (CVE-2026-32933 e os 2 DoS de `MaxDepth`); a 17.0.0 mira .NET 11. Licença dual (RPL 1.5 + comercial); **sem chave**: só um WARNING no log (categoria `LuckyPennySoftware.AutoMapper.License`), comportamento idêntico |
 
-## O tema em uma frase
+## Revisão 2 — AutoMapper no .NET + consumo de RAM (manda sobre o resto da spec)
+
+### O que muda em uma frase
+O post passa a ser **MapStruct (gerado no compile-time) x AutoMapper (convenção + expressões compiladas no runtime)**,
+a comparação que o público .NET reconhece. O Mapperly continua no repo -net, mas só como **baseline**: a mesma API,
+com `App:Mapper=mapperly`, para responder com número à pergunta "o AutoMapper consome mais RAM?".
+
+### Lado .NET: dois mappers atrás de uma interface da aplicação
+- `Mapping/IProductMapping.cs` (interface da aplicação, é o que services, controllers e repository usam):
+  ```csharp
+  public interface IProductMapping
+  {
+      string Name { get; }                                   // "automapper" | "mapperly"
+      ProductResponse ToResponse(Product product);
+      Product ToEntity(ProductRequest request);              // id e createdAt ficam para o service
+      void ApplyPatch(ProductPatch patch, Product product);  // ignora null
+      object ToShape(Product product, Type shapeType);       // peça 2
+      IQueryable<ProductCard> ProjectToCard(IQueryable<Product> query); // peça 3
+      CatalogEntryView ToView(CatalogEntry entry);           // peça 1 e mapping-cost
+  }
+  ```
+- `Mapping/AutoMapper/AutoMapperProductMapping.cs` (**principal**, padrão): recebe `IMapper` e delega:
+  `_mapper.Map<ProductResponse>(p)`, `_mapper.Map(patch, product)`, `_mapper.Map(product, typeof(Product), shapeType)`,
+  `query.ProjectTo<ProductCard>(_mapper.ConfigurationProvider)`, `_mapper.Map<CatalogEntryView>(entry)`.
+  Profiles em `Mapping/AutoMapper/ProductProfile.cs` e `CatalogProfile.cs`.
+- `Mapping/Mapperly/MapperlyProductMapping.cs` (**baseline**): os mappers gerados da versão 1 (`ProductMapper`,
+  `ProductPatchMapper`, `CatalogEntryMapper`) + o `MapperRegistry` à mão para o `ToShape`. Mover para a pasta
+  `Mapping/Mapperly/` e manter o que já foi validado no CI (inclusive o `ObjectIdOf` inlinado e o `.editorconfig`).
+- Seleção: `App:Mapper` (env `App__Mapper`), valores `automapper` (padrão) | `mapperly`; qualquer outro valor →
+  falha no startup com mensagem clara. `Configuration/MappingConfiguration.cs` (`AddLkdMapping(configuration)`)
+  registra **sempre** o AutoMapper (para o `AssertConfigurationIsValid` e os testes) e escolhe a implementação de
+  `IProductMapping` (singleton). O `/health` e o `/api/diagnostics/*` dizem qual está ativo (`"mapper"`).
+- Registro do AutoMapper 16 (confira a assinatura na 16.x; a partir da 15 o `MapperConfiguration` recebe
+  `ILoggerFactory` e o `AddAutoMapper` recebe o `Action<IMapperConfigurationExpression>`):
+  ```csharp
+  services.AddAutoMapper(cfg =>
+  {
+      // Sem chave: o AutoMapper só registra um WARNING (categoria LuckyPennySoftware.AutoMapper.License) e funciona igual.
+      // Com chave: AutoMapper:LicenseKey (ou a env AUTOMAPPER_LICENSE_KEY, lida pelo próprio AutoMapper). NUNCA commitar a chave.
+      cfg.LicenseKey = configuration["AutoMapper:LicenseKey"];
+      cfg.AddProfile<ProductProfile>();
+      cfg.AddProfile<CatalogProfile>();
+  });
+  ```
+  NÃO silenciar o warning de licença na API (é conteúdo do README); nos testes, pode filtrar
+  (`AddFilter("LuckyPennySoftware.AutoMapper.License", LogLevel.None)`).
+- **Validação no startup (à mão, peça 5):** `App:ValidateMappings` (padrão `true`): depois do `Build()`, resolver o
+  `IMapper` e chamar `mapper.ConfigurationProvider.AssertConfigurationIsValid()`. Comentário: "o MapStruct faz isso
+  no `javac`; aqui, ou você chama, ou descobre em produção". Também um teste `AutoMapperConfigurationTests` que chama o
+  mesmo método (o jeito que a documentação do AutoMapper recomenda).
+
+### As regras no AutoMapper (peça 1, `CatalogProfile`)
+| Regra | AutoMapper 16 |
+|---|---|
+| renomear `name` → `title` | `.ForCtorParam("title", o => o.MapFrom(s => s.Name))` (o `CatalogEntryView` é record posicional: mapeia pelo construtor) |
+| achatar `supplier.name` → `supplierName` | **automático por convenção** (flattening do AutoMapper vale também para parâmetro de construtor; se não valer, `ForCtorParam` e documentar) |
+| enum → enum com nomes diferentes | `CreateMap<StockStatus, Availability>().ConvertUsing(s => s switch { ... })` (o padrão do AutoMapper casa enum por nome e, sem casar, pelo valor numérico: pegadinha) |
+| data → texto | `.ForCtorParam("releaseDate", o => o.MapFrom(s => s.ReleaseDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)))` |
+| lista aninhada com renomeação | `CreateMap<Variant, VariantView>().ForCtorParam("color", o => o.MapFrom(s => s.ColorName))` |
+| campo calculado `totalStock` | `.ForCtorParam("totalStock", o => o.MapFrom(s => s.Variants.Sum(v => v.Stock)))` |
+| campo de origem ignorado (`internalCode`) | nada (o `AssertConfigurationIsValid` só olha o destino) |
+
+### PATCH no AutoMapper (peça 4, `ProductProfile`)
+```csharp
+CreateMap<ProductPatch, Product>()
+    .ForAllMembers(o => o.Condition((src, dest, srcMember) => srcMember != null));
+// depois do ForAllMembers, para não serem sobrescritos:
+    .ForMember(d => d.Id, o => o.Ignore())
+    .ForMember(d => d.CreatedAt, o => o.Ignore());
+```
+**Pegadinha clássica a conferir com teste:** com `decimal?` → `decimal` e `int?` → `int`, o `srcMember` da
+`Condition` pode chegar já convertido (`0`) e o PATCH zera o preço. Se o teste `{"name":"x"}` mantém o preço` falhar,
+trocar por `PreCondition` por membro (`.ForMember(d => d.Price, o => { o.PreCondition(s => s.Price.HasValue); o.MapFrom(s => s.Price!.Value); })`)
+e documentar no README e no validacao-net.md qual versão funcionou. O smoke cobre (`PATCH {price}` e `{name:null, stock}`).
+
+### Projeção no AutoMapper (peça 3)
+`CreateMap<Product, ProductCard>().ForMember(d => d.Title, o => o.MapFrom(s => s.Name))` e, no repository,
+`MongoProductRepository.CardsQuery(...)` → `_mapping.ProjectToCard(query)` (`ProjectTo<ProductCard>(configurationProvider)`).
+O teste da MQL (`$project` com `$name`) passa a rodar para **os dois** mappers. Pegadinha (README): `Map<List<ProductCard>>`
+sobre o resultado de um `Find` traria o documento inteiro do banco; o `ProjectTo` é o que vira `$project`. Muita
+reclamação de "AutoMapper gasta memória" é isso (carregar a entidade inteira para mapear 3 campos).
+
+### Item obrigatório: "o que um lado tem pronto e o outro precisa codar à mão" (SUBSTITUI a tabela da versão 1)
+| Recurso | Tem pronto | No outro lado, à mão | Onde fica observável |
+|---|---|---|---|
+| **Erro de mapeamento detectado antes de rodar** (campo de destino sem origem) | **Spring/MapStruct**: `unmappedTargetPolicy = ReportingPolicy.ERROR` quebra o **build** (`mvn compile`); não existe "mapper inválido rodando" | **.NET/AutoMapper**: a configuração só é validada se **você** chamar `AssertConfigurationIsValid()`. O repo chama em dois lugares escritos à mão: no startup (`App:ValidateMappings`) e num teste. Sem isso, o campo novo fica com o default e ninguém percebe | teste nos dois lados (Java: `GeneratedCodeTest` / build; .NET: `AutoMapperConfigurationTests` + um teste que monta uma config com um campo sem origem e espera `AutoMapperConfigurationException`) + README "Quebre o build de propósito" (Java) / "Quebre a configuração de propósito" (.NET) |
+| **Projeção no banco derivada do mapper** | **.NET**: `ProjectTo<ProductCard>(config)` (AutoMapper; o Mapperly baseline faz o mesmo com `IQueryable`) → `$project` com `title ← $name` | **Spring**: `Query.fields()` à mão + teste que trava DTO e projeção (igual à versão 1) | peça 3: `GET /api/products/cards` |
+
+E a peça 2 (shapes) vira **"os dois têm pronto"**: `ConversionService.convert(obj, tipo)` no Spring ↔
+`IMapper.Map(obj, tipoOrigem, tipoDestino)` no AutoMapper. É conteúdo: "o `IMapper` do AutoMapper é o
+`ConversionService` do .NET" (e o `MapperRegistry` à mão continua existindo, mas só no modo Mapperly, para mostrar
+o que o AutoMapper resolve). README: **"O que o .NET não tem pronto (e tudo bem)"** fala da validação em
+compile-time; **"O que o Spring não tem pronto (e tudo bem)"** continua com a projeção.
+
+### Peça 6 — Consumo de RAM (NOVA, nos dois repos)
+A pergunta do público: "o AutoMapper consome muita RAM?". Duas medições, com a MESMA fonte nos dois lados:
+
+**`GET /api/diagnostics/memory`** (sem auth) — fotografia do processo:
+```json
+{ "stack": "aspnetcore-10", "mapper": "automapper", "rssBytes": 123, "peakRssBytes": 456, "heapUsedBytes": 78,
+  "heapCommittedBytes": 90, "totalAllocatedBytes": 1234, "gcCount": 3, "uptimeMs": 4567 }
+```
+| Campo | Java | .NET |
+|---|---|---|
+| `rssBytes` / `peakRssBytes` | `VmRSS` / `VmHWM` de `/proc/self/status` (kB × 1024). Fora do Linux (arquivo ausente): `0`, documentado | **mesma fonte**: ler `/proc/self/status` (não usar `Environment.WorkingSet`, para a fonte ser idêntica) |
+| `heapUsedBytes` | `MemoryMXBean.getHeapMemoryUsage().getUsed()` | `GC.GetTotalMemory(false)` (NÃO `GCMemoryInfo.HeapSizeBytes`, que é da última coleta e vale 0 antes da primeira) |
+| `heapCommittedBytes` | `getHeapMemoryUsage().getCommitted()` | `GC.GetGCMemoryInfo().TotalCommittedBytes` (da última coleta; pode ser 0 antes da primeira, documentar) |
+| `totalAllocatedBytes` | `((com.sun.management.ThreadMXBean) ManagementFactory.getThreadMXBean()).getTotalThreadAllocatedBytes()` (JDK 21+; plano B: somar `getThreadAllocatedBytes(ids)`) | `GC.GetTotalAllocatedBytes(false)` |
+| `gcCount` | soma de `GarbageCollectorMXBean.getCollectionCount()` | `GC.CollectionCount(0)` (no .NET, uma coleta gen1/gen2 também incrementa a contagem gen0: usar só a gen0 = total de coletas; comentar) |
+| `uptimeMs` | `RuntimeMXBean.getUptime()` | `(long)(DateTime.UtcNow - Process.GetCurrentProcess().StartTime.ToUniversalTime()).TotalMilliseconds` |
+`mapper`: Java `"mapstruct"`; .NET `"automapper"` ou `"mapperly"`. Todos os números inteiros (long).
+
+**`GET /api/diagnostics/mapping-cost?iterations=N`** (sem auth) — microbenchmark do mapper isolado, na thread da requisição:
+mapeia o `CatalogEntry` fixo do showcase → `CatalogEntryView` (o mapeamento mais rico do post) N vezes.
+- `iterations`: padrão 10000, limitado a [1, 1000000]. Aquecimento antes de medir: `min(iterations, 1000)` chamadas não medidas.
+- Medição: bytes alocados pela thread (Java `((com.sun.management.ThreadMXBean) ...).getCurrentThreadAllocatedBytes()`;
+  .NET `GC.GetAllocatedBytesForCurrentThread()`) e tempo (`System.nanoTime()` / `Stopwatch.GetTimestamp()`).
+- `checksum` = soma do `totalStock` de cada view mapeada (7 × N): prova que o trabalho aconteceu e impede o JIT de eliminar o laço.
+- Resposta: `{"mapper":"automapper","iterations":1000,"bytesPerOp":123.4,"nsPerOp":456.7,"checksum":7000}` (`bytesPerOp` e
+  `nsPerOp` com 1 casa decimal, como número).
+- Pacote/pasta `diagnostics` (Java: `controller/DiagnosticsController` + `service/MemoryDiagnostics`; .NET:
+  `Controllers/DiagnosticsController` + `Services/MemoryDiagnostics`). OpenAPI: os dois endpoints documentados (tag "Diagnostics").
+- Ressalva no README: microbenchmark caseiro, não JMH/BenchmarkDotNet; serve para ordem de grandeza (e para comparar
+  AutoMapper x Mapperly no MESMO runtime, que é a comparação justa).
+
+**k6 (peça 6):** o `load.js` grava a memória **ociosa** (no `setup`, antes de criar os produtos), a memória **depois
+da carga** e o `mapping-cost?iterations=100000` (no `teardown`) como métricas `Gauge`, que entram no summary JSON.
+No .NET, rodar o k6 **duas vezes**: `App__Mapper=automapper` (`STACK=aspnetcore-10`) e `App__Mapper=mapperly`
+(`STACK=aspnetcore-10-mapperly`). Compose do -net: `App__Mapper: ${APP_MAPPER:-automapper}` no app e
+`STACK: ${STACK:-aspnetcore-10}` no k6. README: o passo-a-passo das duas rodadas.
+
+**Como ler (README e artigo):** RAM entre stacks é dominada pelo runtime (JVM x CLR, heap, JIT, GC), não pelo
+mapper. A comparação justa do "custo do AutoMapper" é **AutoMapper x Mapperly no mesmo app .NET** (bytes por
+mapeamento, RSS ocioso e depois da carga). Entre stacks, os números entram como contexto, sem vencedor.
+Pegadinha de RAM clássica (README -net): criar `MapperConfiguration` por requisição (ou registrar o `IMapper` como
+transient com config nova) recompila os planos de execução e vaza memória. O repo registra uma vez (singleton) e um
+teste confere que duas requisições usam a mesma `IConfigurationProvider`.
+
+**Configuração de memória dos runtimes (não mexer, só documentar no README, é conteúdo):** com `mem_limit: 1g`, a
+JVM 25 é *container-aware* e usa por padrão `MaxRAMPercentage=25` (heap máximo ~256 MB); o .NET 10 usa Server GC no
+ASP.NET Core e, desde o .NET 9, o **DATAS** (adaptação dinâmica do heap) ligado por padrão, que reduz o RSS do Server GC.
+Cada app loga no startup o heap máximo (Java `Runtime.getRuntime().maxMemory()`; .NET `GC.GetGCMemoryInfo().TotalAvailableMemoryBytes`
+e `GCSettings.IsServerGC`) para o README citar com número.
+
+### `/health` ganha `mapper`
+`{"status":"UP","stack":"spring-boot-4","mapper":"mapstruct"}` / `{"status":"UP","stack":"aspnetcore-10","mapper":"automapper"}`.
+
+### Git
+Branch `feat/automapper-memoria` nos dois repos (a `main` atual, com a versão 1 já verde, é a base). Merge na `main` só com CI verde.
+
+## O tema em uma frase (versão 1, antes da Revisão 2)
 Até o post 3, os dois lados mapeavam entidade ↔ DTO **à mão** (`ProductMapper.java` / `ProductMappings.cs`). Neste post
 os dois trocam a mão por um **gerador de código em tempo de compilação**: o **MapStruct** (annotation processor do
 `javac`) e o **Mapperly** (source generator do Roslyn). Mesma filosofia (nada de reflection em runtime, erro de
@@ -328,7 +484,7 @@ Ausente **ou `null`** = mantém o valor atual (NÃO é JSON Merge Patch / RFC 73
   `obj/Generated/Riok.Mapperly/...`; colar um trecho do gerado no README, ex. o `ApplyPatch`). Java: colar um trecho do
   `target/generated-sources/annotations/.../ProductMapperImpl.java` (`applyPatch`).
 
-## E o AutoMapper? (só README do -net e artigo; NÃO entra no código)
+## E o AutoMapper? (versão 1; na Revisão 2 ele ENTRA no código, estes fatos vão para a seção "Licença e segurança" do README -net)
 Fatos conferidos em 14/12/2026 (citar com link):
 - O AutoMapper (Jimmy Bogard, hoje LuckyPennySoftware) mudou de licença na **versão 15** (2025): dual license, uso
   comercial com chave paga. Última versão: **17.0.0** (12/11/2026), que mira o .NET 11 e removeu .NET 8 e 9.
@@ -392,7 +548,9 @@ for i in $(seq 1 60); do
   sleep 2
   [ "$i" = 60 ] && fail "app não respondeu /health em 120s"
 done
-ok "/health ($(curl -fsS "$BASE_URL/health" | jq -r .stack))"
+health=$(curl -fsS "$BASE_URL/health")
+jq -e '.status == "UP" and (.stack | length > 0) and (.mapper | length > 0)' <<<"$health" >/dev/null || fail "/health sem stack ou mapper: $health"
+ok "/health ($(jq -r '.stack + " / " + .mapper' <<<"$health"))"
 
 hdr=$(mktemp); body=$(mktemp)
 ct='Content-Type: application/json'
@@ -513,10 +671,21 @@ code=$(curl -s -o "$body" -w '%{http_code}' -X POST -H "$ct" -H "X-Api-Key: $API
 [ "$code" = 201 ] || fail "POST do produto mantido devolveu $code: $(cat "$body")"
 ok "produto KB-KEEP mantido para inspeção"
 
+# --- Peça 6: memória ------------------------------------------------------------------
+code=$(curl -s -o "$body" -w '%{http_code}' "$BASE_URL/api/diagnostics/memory")
+[ "$code" = 200 ] || fail "diagnostics/memory devolveu $code"
+jq -e '(.mapper | length > 0) and ([.rssBytes, .peakRssBytes, .heapUsedBytes, .heapCommittedBytes, .totalAllocatedBytes, .gcCount, .uptimeMs] | all(type == "number" and . >= 0)) and .heapUsedBytes > 0 and .totalAllocatedBytes > 0 and .peakRssBytes >= .rssBytes' "$body" >/dev/null || fail "diagnostics/memory inesperado: $(cat "$body")"
+ok "memória -> $(jq -c '{mapper, rssMiB: (.rssBytes / 1048576 | floor), heapMiB: (.heapUsedBytes / 1048576 | floor)}' "$body")"
+
+code=$(curl -s -o "$body" -w '%{http_code}' "$BASE_URL/api/diagnostics/mapping-cost?iterations=1000")
+[ "$code" = 200 ] || fail "diagnostics/mapping-cost devolveu $code"
+jq -e '.iterations == 1000 and .checksum == 7000 and .bytesPerOp > 0 and .nsPerOp > 0 and (.mapper | length > 0)' "$body" >/dev/null || fail "diagnostics/mapping-cost inesperado: $(cat "$body")"
+ok "custo do mapeamento -> $(jq -c . "$body")"
+
 # --- Swagger ----------------------------------------------------------------------------
 code=$(curl -s -o "$body" -w '%{http_code}' "$BASE_URL/openapi/v1.json")
 [ "$code" = 200 ] || fail "openapi devolveu $code"
-jq -e '.paths["/api/products"] and .paths["/api/products/cards"] and .paths["/api/products/{id}"].patch and .paths["/api/mapping/showcase"] and .components.securitySchemes.ApiKey' "$body" >/dev/null || fail "openapi sem as rotas ou sem esquema ApiKey"
+jq -e '.paths["/api/products"] and .paths["/api/products/cards"] and .paths["/api/products/{id}"].patch and .paths["/api/mapping/showcase"] and .paths["/api/diagnostics/memory"] and .components.securitySchemes.ApiKey' "$body" >/dev/null || fail "openapi sem as rotas ou sem esquema ApiKey"
 ok "openapi"
 
 code=$(curl -s -L -o /dev/null -w '%{http_code}' "$BASE_URL/swagger")
@@ -540,20 +709,37 @@ banco (showcase) e a atualização parcial (PATCH). NÃO é benchmark definitivo
 // Só muda o ambiente (variáveis):
 //   BASE_URL    URL do app            (default http://localhost:8080)
 //   API_KEY     chave para setup/PATCH (default lkd-demo-key)
-//   STACK       nome do arquivo final (default: o "stack" devolvido por /health)
+//   STACK       nome do arquivo final (default: o "stack" devolvido por /health;
+//               no .NET com App__Mapper=mapperly, use STACK=aspnetcore-10-mapperly)
 //   RESULTS_DIR pasta do summary JSON (default perf/results)
 //
 // Objetivo: medir o CUSTO DO MAPEAMENTO (entidade -> DTO, shape escolhido em
-// runtime, projeção no banco, grafo rico e PATCH), NÃO um benchmark definitivo.
+// runtime, projeção no banco, grafo rico e PATCH) e a MEMÓRIA do processo
+// (ociosa, depois da carga e bytes por mapeamento), NÃO um benchmark definitivo.
 // -----------------------------------------------------------------------------
 import http from 'k6/http';
 import { check, sleep } from 'k6';
+import { Gauge } from 'k6/metrics';
 import { textSummary } from 'https://jslib.k6.io/k6-summary/0.1.0/index.js';
 
 const BASE_URL = (__ENV.BASE_URL || 'http://localhost:8080').replace(/\/$/, '');
 const API_KEY = __ENV.API_KEY || 'lkd-demo-key';
 const RESULTS_DIR = (__ENV.RESULTS_DIR || 'perf/results').replace(/\/$/, '');
 const PRODUCTS = 50;
+const MAPPING_COST_ITERATIONS = 100000;
+
+// Memória do processo (GET /api/diagnostics/memory): ociosa no setup, depois da carga no teardown.
+const memIdleRss = new Gauge('mem_idle_rss_bytes');
+const memIdleHeap = new Gauge('mem_idle_heap_used_bytes');
+const memAfterRss = new Gauge('mem_after_rss_bytes');
+const memAfterPeakRss = new Gauge('mem_after_peak_rss_bytes');
+const memAfterHeap = new Gauge('mem_after_heap_used_bytes');
+const memAfterHeapCommitted = new Gauge('mem_after_heap_committed_bytes');
+const memAfterAllocated = new Gauge('mem_after_total_allocated_bytes');
+const memAfterGcCount = new Gauge('mem_after_gc_count');
+// Custo do mapper isolado (GET /api/diagnostics/mapping-cost), medido no teardown, já aquecido.
+const mapBytesPerOp = new Gauge('mapping_bytes_per_op');
+const mapNsPerOp = new Gauge('mapping_ns_per_op');
 
 export const options = {
   setupTimeout: '120s',
@@ -586,8 +772,20 @@ function waitUntilHealthy() {
   throw new Error(`App não respondeu em ${BASE_URL}/health`);
 }
 
+function memory() {
+  const res = http.get(`${BASE_URL}/api/diagnostics/memory`, { tags: { endpoint: 'diagnostics' } });
+  if (res.status !== 200) {
+    throw new Error(`Falha ao ler a memória (${res.status}): ${res.body}`);
+  }
+  return res.json();
+}
+
 export function setup() {
   const stack = waitUntilHealthy();
+
+  const idle = memory();
+  memIdleRss.add(idle.rssBytes);
+  memIdleHeap.add(idle.heapUsedBytes);
 
   const ids = [];
   const runId = Date.now();
@@ -654,6 +852,25 @@ export default function (data) {
   check(patched, {
     'patch 200': (r) => r.status === 200,
   });
+}
+
+export function teardown() {
+  const after = memory();
+  memAfterRss.add(after.rssBytes);
+  memAfterPeakRss.add(after.peakRssBytes);
+  memAfterHeap.add(after.heapUsedBytes);
+  memAfterHeapCommitted.add(after.heapCommittedBytes);
+  memAfterAllocated.add(after.totalAllocatedBytes);
+  memAfterGcCount.add(after.gcCount);
+
+  const cost = http.get(`${BASE_URL}/api/diagnostics/mapping-cost?iterations=${MAPPING_COST_ITERATIONS}`, {
+    tags: { endpoint: 'diagnostics' },
+    timeout: '120s',
+  });
+  if (cost.status === 200) {
+    mapBytesPerOp.add(cost.json('bytesPerOp'));
+    mapNsPerOp.add(cost.json('nsPerOp'));
+  }
 }
 
 export function handleSummary(data) {
