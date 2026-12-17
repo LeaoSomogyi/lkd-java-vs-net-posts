@@ -6,7 +6,7 @@
 | **.NET** | [lkd-build-dependencias-5-net](https://github.com/LeaoSomogyi/lkd-build-dependencias-5-net) — ASP.NET Core 10 / NuGet / MSBuild |
 | **Swagger** | Java: http://localhost:8081/swagger · .NET: http://localhost:8082/swagger (Authorize → `lkd-demo-key`) |
 | **Post** | [linkedin.md](linkedin.md) · carrossel: `carrossel.pdf` (_a produzir_) |
-| **Status** | ✅ CI verde (build, testes, lock, conflito, auditoria, build reprodutível, Docker e smoke test) · ⏳ k6 e tempo de build na máquina local |
+| **Status** | ✅ CI verde (build, testes, lock, conflito, auditoria, build reprodutível, Docker e smoke test) · ✅ k6 e tempo de build na máquina local (17/12/2026) |
 
 ## O problema
 
@@ -151,10 +151,13 @@ Build não muda o tempo de resposta. O k6 aqui mede o custo de **perguntar ao ap
 
 | Stack | req/s (mín–máx) | p50 | p95 | p99 (mín–máx) |
 |---|---|---|---|---|
-| Spring Boot 4 | 15.756 (14.959–17.173) | 0,54 ms | 2,73 ms | 64,83 ms (62,14–67,06) |
-| ASP.NET Core 10 | 37.926 (36.768–44.307) | 0,60 ms | 1,62 ms | 2,97 ms (2,43–3,26) |
+| Spring Boot 4 | 24.232 (23.018–26.433) | 0,54 ms | 2,73 ms | 64,83 ms (62,14–67,06) |
+| ASP.NET Core 10 | 58.349 (56.567–68.168) | 0,60 ms | 1,62 ms | 2,97 ms (2,43–3,26) |
 
 Medianas das rodadas 2 a 5 (a 1 é warmup), 5 rodadas por stack alternando a ordem, `down -v` entre rodadas, 17/12/2026, Apple M5, Docker 29.9.3, k6 v2.4.0, 2 CPUs e 1 GB por app, Java 25 (G1) e .NET 10.0.16. Cada rodada começa com o container frio.
+
+> **Como o req/s foi calculado:** requisições do cenário `app` ÷ 30 s. O `rate` que aparece nos summaries (15.756 e 37.926) é menor
+> porque o k6 divide pela duração do teste inteiro (46 s), que inclui o cenário `sbom`. A proporção entre as stacks (2,4x) não muda.
 
 As linhas acima são o cenário `app`. O SBOM é medido num cenário separado (`sbom`) e **não** entra na comparação: o documento do
 Java é 45 vezes maior, e o Actuator o relê de dentro do jar a cada chamada, enquanto o nosso código em .NET guarda os bytes em memória.

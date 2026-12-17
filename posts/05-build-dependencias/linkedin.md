@@ -1,8 +1,8 @@
 # Texto do post — LinkedIn #5
 
 > Anexar: `carrossel.pdf`, exportado do canvas de design. Publicação prevista: sexta, 18/12/2026.
-> Rascunho: trocar cada [RESULTADO] pelos números da máquina local (k6 e `build-bench.sh`), em `README.md`.
-> Os demais números são do CI de 17/12/2026.
+> Números do k6 (mediana das rodadas 2 a 5) e do tempo de build (mediana de 3 rodadas) de 17/12/2026, em `README.md`.
+> Contagem de pacotes e tamanho das imagens: CI de 17/12/2026.
 
 ---
 
@@ -29,9 +29,11 @@ E o ponto forte de cada um?
 🔸 **Spring Boot:** a lista curada. 5 dependências diretas, quase nenhuma versão escrita, e um time inteiro testando o conjunto.
 🔸 **.NET:** segurança no caminho padrão. Auditoria, downgrade como erro e build reprodutível sem configurar nada.
 
-📊 Tempo de build com o cache vazio: [RESULTADO]. Mudando um arquivo só: [RESULTADO].
-(A imagem do SDK do .NET já traz o framework; a do Maven baixa até os próprios plugins.)
-📊 k6, 50 usuários simultâneos, 2 CPUs e 1 GB por app: [RESULTADO]
+E os números?
+
+📊 **Tempo de build:** com o cache vazio, Maven 17,9 s e .NET 4,3 s. Mudando um arquivo só, 2,2 s e 0,7 s. Um desconto no primeiro: a imagem do SDK do .NET já traz o framework, e a do Maven baixa até os próprios plugins.
+
+📊 **Carga** (k6, 50 usuários simultâneos, 2 CPUs e 1 GB por app, container recém-iniciado): ASP.NET Core com 58,3 mil req/s, Spring com 24,2 mil. Na requisição típica, empate técnico: p50 de 0,54 ms no Java e 0,60 ms no .NET. A distância está na cauda: p99 de 65 ms contra 3 ms, mesmo com o G1 fixo no Java a partir deste post.
 
 Código nos comentários 👇
 Próximo post: validação e tratamento de erros. Seu projeto tem lock file commitado?
