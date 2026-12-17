@@ -39,6 +39,7 @@ lado a lado, para entender como cada uma resolve o problema.
 | 14 | Configuração e perfis (profiles x appsettings.{env}) | `lkd-configuracao-14-java` _(em breve)_ | `lkd-configuracao-14-net` _(em breve)_ | `posts/14-configuracao` |
 | 15 | Startup e imagem nativa (GraalVM x Native AOT) | `lkd-imagem-nativa-15-java` _(em breve)_ | `lkd-imagem-nativa-15-net` _(em breve)_ | `posts/15-imagem-nativa` |
 | 16 | HTTP clients e resiliência (@HttpExchange + Resilience4j x HttpClientFactory + Polly) | `lkd-http-clients-16-java` _(em breve)_ | `lkd-http-clients-16-net` _(em breve)_ | `posts/16-http-clients` |
+| 17 | API Gateway (Spring Cloud Gateway WebFlux e MVC x Ocelot e YARP): rotas pelo nome do serviço no Docker e no Kubernetes | `lkd-api-gateway-17-java` _(em breve)_ | `lkd-api-gateway-17-net` _(em breve)_ | `posts/17-api-gateway` |
 
 ## Rodando as duas stacks lado a lado
 
