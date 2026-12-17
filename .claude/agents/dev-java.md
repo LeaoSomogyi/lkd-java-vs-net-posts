@@ -24,6 +24,12 @@ Você é um desenvolvedor Java sênior (Java 25, Spring Boot 4.x, Spring MVC —
 - Confira no log de startup que o coletor é o G1 (`G1 Young Generation`, `G1 Concurrent GC`, `G1 Old Generation`), não `Copy`/`MarkSweepCompact`. Se o post tiver diagnóstico de memória, logue o heap máximo e o coletor no startup (como o `MemoryDiagnostics` do post #4).
 - README: na seção de performance, uma linha dizendo que o container usa G1 explicitamente e por quê (link para `posts/04-mapeamento` no repo central).
 
+## Debug pelo IntelliJ (obrigatório)
+Todo repo Java precisa rodar a classe `*Application` direto na IDE. Se o app lê arquivos que só o Maven gera (`META-INF/build-info.properties`, SBOM, lock, qualquer coisa de plugin), versione em `.run/`:
+- `Application.run.xml` (Spring Boot, módulo da API, com `RunConfigurationTask` apontando para a config Maven abaixo);
+- `<nome>.run.xml` do tipo `MavenRunConfiguration` com o goal `process-resources` (ou a fase que gera o que falta).
+Documente no README (seção "Como rodar") e valide com `mvn -pl <api> -am process-resources` + `find <api>/target/classes -path '*META-INF*'`. Erro típico quando falta: `BuildProperties ... could not be found`.
+
 ## Swagger (obrigatório)
 Siga `../lkd-java-vs-net-posts/orquestracao/_padrao/swagger.md`: UI em `/swagger`, JSON em `/openapi/v1.json`, esquema ApiKey, checagem no smoke test e link no README.
 
