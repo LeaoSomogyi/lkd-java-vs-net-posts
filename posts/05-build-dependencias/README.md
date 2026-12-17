@@ -131,10 +131,12 @@ fazendo o trabalho dela (o Boot só adota a linha LTS do Jackson). A diferença 
 
 | Fase | Maven | .NET |
 |---|---|---|
-| Cache vazio (baixa tudo e compila) | _a preencher_ | _a preencher_ |
-| Recompilar do zero, cache cheio | _a preencher_ | _a preencher_ |
-| Rodar de novo sem mudar nada | _a preencher_ | _a preencher_ |
-| Mudar um arquivo | _a preencher_ | _a preencher_ |
+| Cache vazio (baixa tudo e compila) | 17,93 s | 4,33 s |
+| Recompilar do zero, cache cheio | 2,75 s | 1,07 s |
+| Rodar de novo sem mudar nada | 1,84 s | 0,66 s |
+| Mudar um arquivo | 2,19 s | 0,72 s |
+
+Mediana de 3 rodadas em 17/12/2026 (Apple M5, Docker 29.9.3): jar de 34,8 MB com 72 bibliotecas e cache de 100 MB no Maven; 7,9 MB com 10 bibliotecas e cache de 56 MB no .NET.
 
 Prévia de **uma** rodada no runner do GitHub Actions, só ordem de grandeza: Maven 18,1 / 7,2 / 4,8 / 6,0 s; .NET 7,3 / 3,3 / 1,9 / 2,0 s.
 
@@ -147,12 +149,12 @@ Build não muda o tempo de resposta. O k6 aqui mede o custo de **perguntar ao ap
 (10 itens), `why` e `lock`, com 50 VUs por 30 s, 2 CPUs e 1 GB por app. A partir deste post, o Java roda com **G1 fixo**
 ([por quê](../04-mapeamento/README.md)).
 
-| Stack | req/s | p50 | p95 | p99 |
+| Stack | req/s (mín–máx) | p50 | p95 | p99 (mín–máx) |
 |---|---|---|---|---|
-| Spring Boot 4 (frio) | _a preencher_ | _a preencher_ | _a preencher_ | _a preencher_ |
-| ASP.NET Core 10 (frio) | _a preencher_ | _a preencher_ | _a preencher_ | _a preencher_ |
-| Spring Boot 4 (quente) | _a preencher_ | _a preencher_ | _a preencher_ | _a preencher_ |
-| ASP.NET Core 10 (quente) | _a preencher_ | _a preencher_ | _a preencher_ | _a preencher_ |
+| Spring Boot 4 | 15.756 (14.959–17.173) | 0,54 ms | 2,73 ms | 64,83 ms (62,14–67,06) |
+| ASP.NET Core 10 | 37.926 (36.768–44.307) | 0,60 ms | 1,62 ms | 2,97 ms (2,43–3,26) |
+
+Medianas das rodadas 2 a 5 (a 1 é warmup), 5 rodadas por stack alternando a ordem, `down -v` entre rodadas, 17/12/2026, Apple M5, Docker 29.9.3, k6 v2.4.0, 2 CPUs e 1 GB por app, Java 25 (G1) e .NET 10.0.16. Cada rodada começa com o container frio.
 
 As linhas acima são o cenário `app`. O SBOM é medido num cenário separado (`sbom`) e **não** entra na comparação: o documento do
 Java é 45 vezes maior, e o Actuator o relê de dentro do jar a cada chamada, enquanto o nosso código em .NET guarda os bytes em memória.

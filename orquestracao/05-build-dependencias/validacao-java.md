@@ -107,3 +107,8 @@ Confirmado pelo CI (incertezas que NÃO quebraram):
 Mudança do orquestrador antes do 1º push: a BFS do `why` passou a rodar uma vez, no construtor do `DependencyGraph`, como no
 .NET. Calculada a cada requisição de um lado só, ela distorceria o k6.
 
+
+## Validação local (17/12/2026, Apple M5, Docker 29.9.3)
+Só validação local e k6, sem push. Build local das duas imagens, smoke nos dois (8081 e 8082) OK, `load.js` e `smoke.sh` idênticos (`cmp`).
+Interop Java↔.NET: JSON igual, exceto `createdAt` (Java `.470Z`, .NET `.47Z`: mesmo instante, zeros finais cortados no .NET).
+k6 (5 rodadas/stack, mediana das 2–5): Java 15.756 req/s, p99 64,8 ms; .NET 37.926 req/s, p99 3,0 ms. Resultados em `posts/05-build-dependencias/perf/results/`.

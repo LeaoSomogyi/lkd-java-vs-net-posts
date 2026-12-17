@@ -1,0 +1,45 @@
+{
+  "stack": "aspnetcore-10",
+  "sdkImage": "mcr.microsoft.com/dotnet/sdk:10.0",
+  "cpus": 2,
+  "memory": "3g",
+  "runs": [
+    {
+      "cold": 4.33,
+      "clean": 1.07,
+      "noop": 0.66,
+      "incremental": 0.72,
+      "packageCacheKb": 56444,
+      "artifactKb": 7928,
+      "libraries": 10
+    },
+    {
+      "cold": 4.35,
+      "clean": 1.16,
+      "noop": 0.69,
+      "incremental": 0.72,
+      "packageCacheKb": 56444,
+      "artifactKb": 7928,
+      "libraries": 10
+    },
+    {
+      "cold": 3.77,
+      "clean": 0.93,
+      "noop": 0.65,
+      "incremental": 0.72,
+      "packageCacheKb": 56444,
+      "artifactKb": 7928,
+      "libraries": 10
+    }
+  ],
+  "median": {
+    "cold": 4.33,
+    "clean": 1.07,
+    "noop": 0.66,
+    "incremental": 0.72,
+    "packageCacheKb": 56444,
+    "artifactKb": 7928,
+    "libraries": 10
+  },
+  "runtimeImageBytes": null
+}

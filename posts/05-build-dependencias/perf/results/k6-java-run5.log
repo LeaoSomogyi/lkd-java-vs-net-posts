@@ -1,0 +1,239 @@
+ Container lkd-java-vs-net-mongo-1 Running 
+ Container lkd-java-vs-net-java-1 Running 
+ Container lkd-java-vs-net-mongo-1 Waiting 
+ Container lkd-java-vs-net-mongo-1 Healthy 
+ Container lkd-java-vs-net-k6-java-run-5d87530810eb Creating 
+ Container lkd-java-vs-net-k6-java-run-5d87530810eb Created 
+
+         /\      Grafana   /‾‾/  
+    /\  /  \     |\  __   /  /   
+   /  \/    \    | |/ /  /   ‾‾\ 
+  /          \   |   (  |  (‾)  |
+ / __________ \  |_|\_\  \_____/ 
+
+
+     execution: local
+        script: /perf/load.js
+        output: -
+
+     scenarios: (100.00%) 2 scenarios, 50 max VUs, 1m16s max duration (incl. graceful stop):
+              * app: 50 looping VUs for 30s (exec: app, gracefulStop: 5s)
+              * sbom: 20.00 iterations/s for 10s (maxVUs: 20, exec: sbom, startTime: 36s, gracefulStop: 30s)
+
+
+running (0m01.0s), 50/50 VUs, 285 complete and 0 interrupted iterations
+app    [   3% ] 50 VUs   00.8s/30s
+sbom • [   0% ] waiting  35.2s
+
+running (0m02.0s), 50/50 VUs, 788 complete and 0 interrupted iterations
+app    [   6% ] 50 VUs   01.8s/30s
+sbom • [   0% ] waiting  34.2s
+
+running (0m03.0s), 50/50 VUs, 1553 complete and 0 interrupted iterations
+app    [   9% ] 50 VUs   02.8s/30s
+sbom • [   0% ] waiting  33.2s
+
+running (0m04.0s), 50/50 VUs, 2508 complete and 0 interrupted iterations
+app    [  13% ] 50 VUs   03.8s/30s
+sbom • [   0% ] waiting  32.2s
+
+running (0m05.0s), 50/50 VUs, 3563 complete and 0 interrupted iterations
+app    [  16% ] 50 VUs   04.8s/30s
+sbom • [   0% ] waiting  31.2s
+
+running (0m06.0s), 50/50 VUs, 4886 complete and 0 interrupted iterations
+app    [  19% ] 50 VUs   05.8s/30s
+sbom • [   0% ] waiting  30.2s
+
+running (0m07.0s), 50/50 VUs, 6339 complete and 0 interrupted iterations
+app    [  23% ] 50 VUs   06.8s/30s
+sbom • [   0% ] waiting  29.2s
+
+running (0m08.0s), 50/50 VUs, 8127 complete and 0 interrupted iterations
+app    [  26% ] 50 VUs   07.8s/30s
+sbom • [   0% ] waiting  28.2s
+
+running (0m09.0s), 50/50 VUs, 9959 complete and 0 interrupted iterations
+app    [  29% ] 50 VUs   08.8s/30s
+sbom • [   0% ] waiting  27.2s
+
+running (0m10.0s), 50/50 VUs, 11957 complete and 0 interrupted iterations
+app    [  33% ] 50 VUs   09.8s/30s
+sbom • [   0% ] waiting  26.2s
+
+running (0m11.0s), 50/50 VUs, 14047 complete and 0 interrupted iterations
+app    [  36% ] 50 VUs   10.8s/30s
+sbom • [   0% ] waiting  25.2s
+
+running (0m12.0s), 50/50 VUs, 16269 complete and 0 interrupted iterations
+app    [  39% ] 50 VUs   11.8s/30s
+sbom • [   0% ] waiting  24.2s
+
+running (0m13.0s), 50/50 VUs, 18686 complete and 0 interrupted iterations
+app    [  43% ] 50 VUs   12.8s/30s
+sbom • [   0% ] waiting  23.2s
+
+running (0m14.0s), 50/50 VUs, 21631 complete and 0 interrupted iterations
+app    [  46% ] 50 VUs   13.8s/30s
+sbom • [   0% ] waiting  22.2s
+
+running (0m15.0s), 50/50 VUs, 25282 complete and 0 interrupted iterations
+app    [  49% ] 50 VUs   14.8s/30s
+sbom • [   0% ] waiting  21.2s
+
+running (0m16.0s), 50/50 VUs, 29234 complete and 0 interrupted iterations
+app    [  53% ] 50 VUs   15.8s/30s
+sbom • [   0% ] waiting  20.2s
+
+running (0m17.0s), 50/50 VUs, 33855 complete and 0 interrupted iterations
+app    [  56% ] 50 VUs   16.8s/30s
+sbom • [   0% ] waiting  19.2s
+
+running (0m18.0s), 50/50 VUs, 39019 complete and 0 interrupted iterations
+app    [  59% ] 50 VUs   17.8s/30s
+sbom • [   0% ] waiting  18.2s
+
+running (0m19.0s), 50/50 VUs, 44887 complete and 0 interrupted iterations
+app    [  63% ] 50 VUs   18.8s/30s
+sbom • [   0% ] waiting  17.2s
+
+running (0m20.0s), 50/50 VUs, 52226 complete and 0 interrupted iterations
+app    [  66% ] 50 VUs   19.8s/30s
+sbom • [   0% ] waiting  16.2s
+
+running (0m21.0s), 50/50 VUs, 62254 complete and 0 interrupted iterations
+app    [  69% ] 50 VUs   20.8s/30s
+sbom • [   0% ] waiting  15.2s
+
+running (0m22.0s), 50/50 VUs, 73959 complete and 0 interrupted iterations
+app    [  73% ] 50 VUs   21.8s/30s
+sbom • [   0% ] waiting  14.2s
+
+running (0m23.0s), 50/50 VUs, 85897 complete and 0 interrupted iterations
+app    [  76% ] 50 VUs   22.8s/30s
+sbom • [   0% ] waiting  13.2s
+
+running (0m24.0s), 50/50 VUs, 97673 complete and 0 interrupted iterations
+app    [  79% ] 50 VUs   23.8s/30s
+sbom • [   0% ] waiting  12.2s
+
+running (0m25.0s), 50/50 VUs, 109823 complete and 0 interrupted iterations
+app    [  83% ] 50 VUs   24.8s/30s
+sbom • [   0% ] waiting  11.2s
+
+running (0m26.0s), 50/50 VUs, 121968 complete and 0 interrupted iterations
+app    [  86% ] 50 VUs   25.8s/30s
+sbom • [   0% ] waiting  10.2s
+
+running (0m27.0s), 50/50 VUs, 134256 complete and 0 interrupted iterations
+app    [  89% ] 50 VUs   26.8s/30s
+sbom • [   0% ] waiting  09.2s
+
+running (0m28.0s), 50/50 VUs, 146541 complete and 0 interrupted iterations
+app    [  93% ] 50 VUs   27.8s/30s
+sbom • [   0% ] waiting  08.2s
+
+running (0m29.0s), 50/50 VUs, 158545 complete and 0 interrupted iterations
+app    [  96% ] 50 VUs   28.8s/30s
+sbom • [   0% ] waiting  07.2s
+
+running (0m30.0s), 50/50 VUs, 170691 complete and 0 interrupted iterations
+app    [  99% ] 50 VUs   29.8s/30s
+sbom • [   0% ] waiting  06.2s
+
+running (0m31.0s), 00/50 VUs, 172635 complete and 0 interrupted iterations
+app  ✓ [ 100% ] 50 VUs   30s
+sbom • [   0% ] waiting  05.2s
+
+running (0m32.0s), 00/50 VUs, 172635 complete and 0 interrupted iterations
+app  ✓ [ 100% ] 50 VUs   30s
+sbom • [   0% ] waiting  04.2s
+
+running (0m33.0s), 00/50 VUs, 172635 complete and 0 interrupted iterations
+app  ✓ [ 100% ] 50 VUs   30s
+sbom • [   0% ] waiting  03.2s
+
+running (0m34.0s), 00/50 VUs, 172635 complete and 0 interrupted iterations
+app  ✓ [ 100% ] 50 VUs   30s
+sbom • [   0% ] waiting  02.2s
+
+running (0m35.0s), 00/50 VUs, 172635 complete and 0 interrupted iterations
+app  ✓ [ 100% ] 50 VUs   30s
+sbom • [   0% ] waiting  01.2s
+
+running (0m36.0s), 00/50 VUs, 172635 complete and 0 interrupted iterations
+app  ✓ [ 100% ] 50 VUs   30s
+sbom • [   0% ] waiting  00.2s
+
+running (0m37.0s), 00/50 VUs, 172652 complete and 0 interrupted iterations
+app  ✓ [ 100% ] 50 VUs     30s       
+sbom   [   8% ] 00/20 VUs  00.8s/10s  20.00 iters/s
+
+running (0m38.0s), 00/50 VUs, 172672 complete and 0 interrupted iterations
+app  ✓ [ 100% ] 50 VUs     30s       
+sbom   [  18% ] 00/20 VUs  01.8s/10s  20.00 iters/s
+
+running (0m39.0s), 00/50 VUs, 172692 complete and 0 interrupted iterations
+app  ✓ [ 100% ] 50 VUs     30s       
+sbom   [  28% ] 00/20 VUs  02.8s/10s  20.00 iters/s
+
+running (0m40.0s), 00/50 VUs, 172712 complete and 0 interrupted iterations
+app  ✓ [ 100% ] 50 VUs     30s       
+sbom   [  38% ] 00/20 VUs  03.8s/10s  20.00 iters/s
+
+running (0m41.0s), 00/50 VUs, 172732 complete and 0 interrupted iterations
+app  ✓ [ 100% ] 50 VUs     30s       
+sbom   [  48% ] 00/20 VUs  04.8s/10s  20.00 iters/s
+
+running (0m42.0s), 00/50 VUs, 172752 complete and 0 interrupted iterations
+app  ✓ [ 100% ] 50 VUs     30s       
+sbom   [  58% ] 00/20 VUs  05.8s/10s  20.00 iters/s
+
+running (0m43.0s), 00/50 VUs, 172772 complete and 0 interrupted iterations
+app  ✓ [ 100% ] 50 VUs     30s       
+sbom   [  68% ] 00/20 VUs  06.8s/10s  20.00 iters/s
+
+running (0m44.0s), 00/50 VUs, 172792 complete and 0 interrupted iterations
+app  ✓ [ 100% ] 50 VUs     30s       
+sbom   [  78% ] 00/20 VUs  07.8s/10s  20.00 iters/s
+
+running (0m45.0s), 00/50 VUs, 172812 complete and 0 interrupted iterations
+app  ✓ [ 100% ] 50 VUs     30s       
+sbom   [  88% ] 00/20 VUs  08.8s/10s  20.00 iters/s
+
+running (0m46.0s), 00/50 VUs, 172832 complete and 0 interrupted iterations
+app  ✓ [ 100% ] 50 VUs     30s       
+sbom   [  98% ] 00/20 VUs  09.8s/10s  20.00 iters/s
+[32m     ✓ product 200[0m
+[32m     ✓ dependencies 200[0m
+[32m     ✓ why 200[0m
+[32m     ✓ lock in sync[0m
+[32m     ✓ sbom 200[0m
+
+     checks[2m.........................:[0m [36m100.00%[0m [36;2m✓ 690741[0m       [36;2m✗ 0[0m     
+     data_received[2m..................:[0m [36m377 MB[0m  [36;2m8.2 MB/s[0m
+     data_sent[2m......................:[0m [36m71 MB[0m   [36;2m1.5 MB/s[0m
+     http_req_blocked[2m...............:[0m avg=[36m2.24µs[0m  p(50)=[36m667ns[0m    p(95)=[36m1.7µs[0m   p(99)=[36m29.17µs[0m 
+     http_req_connecting[2m............:[0m avg=[36m1.03µs[0m  p(50)=[36m0s[0m       p(95)=[36m0s[0m      p(99)=[36m16µs[0m    
+     http_req_duration[2m..............:[0m avg=[36m2.13ms[0m  p(50)=[36m562.37µs[0m p(95)=[36m2.86ms[0m  p(99)=[36m67.04ms[0m 
+     [32m✓[0m { endpoint:dependencies }[2m....:[0m avg=[36m2ms[0m     p(50)=[36m508.7µs[0m  p(95)=[36m2.54ms[0m  p(99)=[36m64.75ms[0m 
+     [32m✓[0m { endpoint:get-product }[2m.....:[0m avg=[36m2.78ms[0m  p(50)=[36m753.58µs[0m p(95)=[36m4.02ms[0m  p(99)=[36m72.14ms[0m 
+     [32m✓[0m { endpoint:lock }[2m............:[0m avg=[36m1.87ms[0m  p(50)=[36m508.49µs[0m p(95)=[36m2.4ms[0m   p(99)=[36m63.08ms[0m 
+     [32m✓[0m { endpoint:sbom }[2m............:[0m avg=[36m2.69ms[0m  p(50)=[36m2.46ms[0m   p(95)=[36m4.25ms[0m  p(99)=[36m4.64ms[0m  
+     [32m✓[0m { endpoint:why }[2m.............:[0m avg=[36m1.88ms[0m  p(50)=[36m509.91µs[0m p(95)=[36m2.41ms[0m  p(99)=[36m62.44ms[0m 
+       { expected_response:true }[2m...:[0m avg=[36m2.13ms[0m  p(50)=[36m562.37µs[0m p(95)=[36m2.86ms[0m  p(99)=[36m67.04ms[0m 
+     [32m✓[0m { scenario:app }[2m.............:[0m avg=[36m2.13ms[0m  p(50)=[36m562.25µs[0m p(95)=[36m2.86ms[0m  p(99)=[36m67.05ms[0m 
+   [32m✓[0m http_req_failed[2m................:[0m [36m0.00%[0m   [36;2m✓ 0[0m            [36;2m✗ 690793[0m
+     http_req_receiving[2m.............:[0m avg=[36m13.15µs[0m p(50)=[36m6µs[0m      p(95)=[36m20.5µs[0m  p(99)=[36m125.45µs[0m
+     http_req_sending[2m...............:[0m avg=[36m3.91µs[0m  p(50)=[36m1.75µs[0m   p(95)=[36m4.62µs[0m  p(99)=[36m40.92µs[0m 
+     http_req_tls_handshaking[2m.......:[0m avg=[36m0s[0m      p(50)=[36m0s[0m       p(95)=[36m0s[0m      p(99)=[36m0s[0m      
+     http_req_waiting[2m...............:[0m avg=[36m2.12ms[0m  p(50)=[36m549.7µs[0m  p(95)=[36m2.81ms[0m  p(99)=[36m67.02ms[0m 
+     http_reqs[2m......................:[0m [36m690793[0m  [36;2m14964.875578/s[0m
+     [32m✓[0m { scenario:app }[2m.............:[0m [36m690540[0m  [36;2m14959.394756/s[0m
+     iteration_duration[2m.............:[0m avg=[36m8.67ms[0m  p(50)=[36m2.55ms[0m   p(95)=[36m61.67ms[0m p(99)=[36m88.63ms[0m 
+     iterations[2m.....................:[0m [36m172836[0m  [36;2m3744.203018/s[0m
+     vus[2m............................:[0m [36m0[0m       [36;2mmin=0[0m          [36;2mmax=50[0m  
+     vus_max[2m........................:[0m [36m50[0m      [36;2mmin=50[0m         [36;2mmax=50[0m  
+running (0m46.2s), 00/50 VUs, 172836 complete and 0 interrupted iterations
+app  ✓ [ 100% ] 50 VUs     30s 
+sbom ✓ [ 100% ] 00/20 VUs  10s  20.00 iters/s

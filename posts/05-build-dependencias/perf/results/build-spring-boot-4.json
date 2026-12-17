@@ -1,0 +1,45 @@
+{
+  "stack": "spring-boot-4",
+  "sdkImage": "maven:3.9-eclipse-temurin-25",
+  "cpus": 2,
+  "memory": "3g",
+  "runs": [
+    {
+      "cold": 18.52,
+      "clean": 2.75,
+      "noop": 1.77,
+      "incremental": 2.23,
+      "packageCacheKb": 99980,
+      "artifactKb": 34796,
+      "libraries": 72
+    },
+    {
+      "cold": 17.93,
+      "clean": 2.77,
+      "noop": 1.93,
+      "incremental": 2.19,
+      "packageCacheKb": 99980,
+      "artifactKb": 34796,
+      "libraries": 72
+    },
+    {
+      "cold": 16.83,
+      "clean": 2.67,
+      "noop": 1.84,
+      "incremental": 2.11,
+      "packageCacheKb": 99980,
+      "artifactKb": 34796,
+      "libraries": 72
+    }
+  ],
+  "median": {
+    "cold": 17.93,
+    "clean": 2.75,
+    "noop": 1.84,
+    "incremental": 2.19,
+    "packageCacheKb": 99980,
+    "artifactKb": 34796,
+    "libraries": 72
+  },
+  "runtimeImageBytes": null
+}
