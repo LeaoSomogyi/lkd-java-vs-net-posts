@@ -82,7 +82,7 @@ Confirmado pelo CI (incertezas que NÃO quebraram):
 - Mesmo SHA-256 nas duas compilações. Nenhum pacote vulnerável nos 3 projetos.
 - build-bench (1 rodada no runner): cold 7,30 s, clean 3,28, noop 1,93, incremental 2,01.
 
-**Prova extra, para a afirmação que vai no post** (https://github.com/LeaoSomogyi/lkd-build-dependencias-5-net/actions/runs/50051473766, branch temporário já apagado): com os locks
+**Prova extra, para a afirmação que vai no post** (https://github.com/LeaoSomogyi/lkd-build-dependencias-5-net/actions/runs/50051473766, branch temporário `ci/prova-lock`; o ambiente recusou apagá-lo com 403: `git push origin --delete ci/prova-lock`): com os locks
 removidos, `dotnet restore --locked-mode` saiu com **exit 0 e criou o arquivo**; trocando o `MongoDB.Driver` para 3.14.0, saiu com
 exit 1 e NU1004.
 
