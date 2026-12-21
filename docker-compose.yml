@@ -7,6 +7,9 @@
 #   docker compose --profile perf run --rm k6-java       -> carga no Java
 #   docker compose --profile perf run --rm k6-net        -> carga no .NET
 #
+# Post #6: o .NET tem dois motores de validação. Para medir o segundo, recrie só o app e rode o k6-net de novo:
+#   NET_VALIDATION_ENGINE=FluentValidation docker compose up -d --force-recreate net
+#
 # Sempre rode os testes de carga UM DE CADA VEZ (mesma máquina, mesma carga, mesmos limites).
 name: lkd-java-vs-net
 
@@ -53,6 +56,8 @@ services:
       ConnectionStrings__MongoDb: mongodb://mongo:27017/lkd
       Mongo__Database: lkd
       App__ApiKey: lkd-demo-key
+      # Só o post #6 lê esta variável; os outros a ignoram.
+      App__Validation__Engine: ${NET_VALIDATION_ENGINE:-DataAnnotations}
     depends_on:
       mongo:
         condition: service_healthy

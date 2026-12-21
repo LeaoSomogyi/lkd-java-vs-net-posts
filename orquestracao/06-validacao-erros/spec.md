@@ -712,6 +712,14 @@ além dos resultados de performance. Nenhum número inventado no README: só os 
   FluentValidation 12.2.0 e Swashbuckle.SwaggerUI 11.0.1 continuam os mais recentes (tags do GitHub; .NET pelo post de servicing de 08/12/2026).
 - **Primeiro push dos repos:** a `main` recebe um commit mínimo (LICENSE + README curto) antes da `feat/validacao-erros`, senão o GitHub
   marca a branch de feature como padrão (lição do post #4).
+- **Correções desta spec, achadas no código-fonte durante a implementação** (o texto acima foi preservado; vale o que está aqui):
+  - `@Digits` NÃO ignora zeros à direita em `BigDecimal` (Hibernate Validator 9.1): o Java tem um `BigDecimalDigitsValidator` próprio, registrado
+    em `META-INF/services`, sem trocar a anotação do DTO.
+  - A regex do `sku` no Java é `^$|^[A-Z0-9-]{3,20}$`, e não `|[A-Z0-9-]{3,20}`: no OpenAPI a regex não é ancorada, e a alternativa vazia casaria com tudo.
+  - Spring Framework 7: o `type` padrão é nulo (some do JSON), não `about:blank`; e no 7.1 o `instance` deixou de ser preenchido sozinho.
+  - FluentValidation: o `When` vale para a cadeia inteira por padrão. No `sku` precisa de `ApplyConditionTo.CurrentValidator`, senão desliga o `NotEmpty`.
+  - `Matches("^...$")` aceita `"KB-001\n"` (o `$` do .NET admite quebra de linha final): no validator é `\z`.
+  - `SkipDataAnnotationsForFluentTypes` usa o `SuppressChildValidationMetadataProvider`, que já vem no MVC.
 - **Ambiente sem Maven Central nem NuGet:** nada compila localmente; dúvidas de API se resolvem lendo o código-fonte nas tags exatas.
 
 ## Fontes (consultadas em 20/12/2026; a rotina confere as versões de novo)
