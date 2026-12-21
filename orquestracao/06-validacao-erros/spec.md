@@ -25,12 +25,12 @@ só o G1 fixo no container Java (com o log de coletores no startup) e as versõe
 
 | Item | Versão | Observação |
 |---|---|---|
-| Spring Boot (parent) | **4.2.0** (ou a 4.2.x mais recente) | validada no post 5 |
+| Spring Boot (parent) | **4.2.1** | patch de 17/12/2026 (Spring Framework 7.1.1); a 4.2.0 foi validada no post 5 |
 | spring-boot-starter-validation | gerenciado pelo Boot | Hibernate Validator 9.x (Jakarta Validation 3.1) |
-| springdoc-openapi-starter-webmvc-ui | **3.2.1** | validada nos posts 1 a 5 |
+| springdoc-openapi-starter-webmvc-ui | **3.3.0** | de 12/12/2026; corrige o limite exclusivo do `@DecimalMin` no schema (#3457), que este post usa. Plano B: 3.2.1 |
 | .NET SDK / runtime | 10.0.x (runtime **10.0.16**) | validado no post 5 |
 | Microsoft.AspNetCore.OpenApi / Mvc.Testing | **10.0.16** | |
-| MongoDB.Driver | **3.14.1** | |
+| MongoDB.Driver | **3.14.2** | plano B: 3.14.1 (validado no post 5) |
 | Swashbuckle.AspNetCore.SwaggerUI | **11.0.1** | só a UI |
 | **FluentValidation** | **12.2.0** | núcleo, mantido; alvo net8.0+ |
 | **FluentValidation.DependencyInjectionExtensions** | **12.2.0** | `AddValidatorsFromAssemblyContaining<T>()` |
@@ -707,10 +707,19 @@ Ambos:
 Código em inglês; comentários e README em pt-BR; comentários explicam o porquê e apontam o equivalente na outra stack. Nada fica por preencher
 além dos resultados de performance. Nenhum número inventado no README: só os que saírem do CI ou do k6, com a origem.
 
+## Complementos da rotina (21/12/2026, produção)
+- **Versões conferidas:** Spring Boot 4.2.1, springdoc 3.3.0 e MongoDB.Driver 3.14.2 são patches novos em relação ao rascunho; .NET 10.0.16,
+  FluentValidation 12.2.0 e Swashbuckle.SwaggerUI 11.0.1 continuam os mais recentes (tags do GitHub; .NET pelo post de servicing de 08/12/2026).
+- **Primeiro push dos repos:** a `main` recebe um commit mínimo (LICENSE + README curto) antes da `feat/validacao-erros`, senão o GitHub
+  marca a branch de feature como padrão (lição do post #4).
+- **Ambiente sem Maven Central nem NuGet:** nada compila localmente; dúvidas de API se resolvem lendo o código-fonte nas tags exatas.
+
 ## Fontes (consultadas em 20/12/2026; a rotina confere as versões de novo)
 - Respostas de erro no Spring MVC (`ResponseEntityExceptionHandler`, `ErrorResponseException`, códigos `problemDetail.*`): https://docs.spring.io/spring-framework/reference/web/webmvc/mvc-ann-rest-exceptions.html
 - Validação de método embutida (Spring 6.1+): https://docs.spring.io/spring-framework/reference/web/webmvc/mvc-controller/ann-validation.html
 - FluentValidation 12.2.0: https://www.nuget.org/packages/FluentValidation
 - Depreciação do FluentValidation.AspNetCore e validação automática: https://github.com/FluentValidation/FluentValidation/issues/1960
 - SharpGrip.FluentValidation.AutoValidation (comunidade): https://github.com/SharpGrip/FluentValidation.AutoValidation
+- .NET 10.0.16 (servicing de dezembro de 2026): https://devblogs.microsoft.com/dotnet/dotnet-and-dotnet-framework-december-2026-servicing-updates/
+- Spring Boot 4.2.1: https://github.com/spring-projects/spring-boot/releases/tag/v4.2.1 · springdoc 3.3.0: https://github.com/springdoc/springdoc-openapi/blob/v3.3.0/CHANGELOG.md
 - Versões do Spring Boot, springdoc, .NET 10.0.16 e MongoDB.Driver: as fontes da spec do post #5 (`orquestracao/05-build-dependencias/spec.md`)
