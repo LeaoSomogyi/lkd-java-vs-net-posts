@@ -26,6 +26,9 @@ Siga `../lkd-java-vs-net-posts/orquestracao/_padrao/swagger.md`: UI em `/swagger
 2. `docker compose up --build -d --wait mongo app` + `BASE_URL=http://localhost:8082 ./scripts/smoke.sh` verde.
 3. `/swagger` abre e o Authorize com `lkd-demo-key` funciona no POST.
 3.1. README completo em pt-BR, com as seções da spec.
+3.2. Diagramas Mermaid do README: rótulos SEMPRE entre aspas (`A["@Valid"]`, `B(["Cliente"])`, `C[("MongoDB")]`). Sem aspas, um `@` ou
+   parêntese quebra o parser e o GitHub mostra erro no lugar do diagrama (aconteceu no post #6). Renderize cada bloco com `mmdc`
+   (`mmdc -i bloco.mmd -o bloco.png`) antes de entregar.
 4. `docker compose down -v` ao final.
 5. Anote em `../lkd-java-vs-net-posts/orquestracao/<NN-tema>/validacao-net.md` o que quebrou e como corrigiu.
 
