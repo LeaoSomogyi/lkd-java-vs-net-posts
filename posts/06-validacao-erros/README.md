@@ -6,7 +6,7 @@
 | **.NET** | [lkd-validacao-erros-6-net](https://github.com/LeaoSomogyi/lkd-validacao-erros-6-net) — ASP.NET Core 10 / DataAnnotations (padrão) e FluentValidation 12.2 (`VALIDATION_ENGINE=FluentValidation`) |
 | **Swagger** | Java: http://localhost:8081/swagger · .NET: http://localhost:8082/swagger (Authorize → `lkd-demo-key`) |
 | **Post** | [linkedin.md](linkedin.md) · carrossel: `carrossel.pdf` (_a produzir_) |
-| **Status** | ✅ CI verde (65 testes Java / 119 testes .NET, Docker, Swagger e smoke test, no .NET com os dois motores) · ⏳ validação local e k6 |
+| **Status** | ✅ CI verde (65 testes Java / 119 testes .NET, Docker, Swagger e smoke test, no .NET com os dois motores) · ✅ validação local e k6 (21/12/2026) |
 
 ## O problema
 
@@ -138,19 +138,49 @@ validação, 404, 409 e JSON quebrado), com 50 VUs por 30 s, 2 CPUs e 1 GB por a
 
 | Stack | req/s (mín–máx) | p50 | p95 | p99 (mín–máx) |
 |---|---|---|---|---|
-| Spring Boot 4 (Bean Validation) | _a preencher_ | _a preencher_ | _a preencher_ | _a preencher_ |
-| ASP.NET Core 10 (DataAnnotations) | _a preencher_ | _a preencher_ | _a preencher_ | _a preencher_ |
-| ASP.NET Core 10 (FluentValidation) | _a preencher_ | _a preencher_ | _a preencher_ | _a preencher_ |
+| Spring Boot 4 (Bean Validation) | 4.235 (3.267–4.684) | 2,7 ms | 76,1 ms | 88,3 ms (85,1–92,0) |
+| ASP.NET Core 10 (DataAnnotations) | 23.833 (21.089–25.132) | 1,4 ms | 4,1 ms | 21,6 ms (15,9–27,1) |
+| ASP.NET Core 10 (FluentValidation) | 22.327 (21.519–22.672) | 1,5 ms | 4,6 ms | 24,0 ms (21,2–24,4) |
 
 p95 por tipo de resposta:
 
 | Chamada | Spring Boot 4 | .NET (DataAnnotations) | .NET (FluentValidation) |
 |---|---|---|---|
-| GET que dá certo (200) | _a preencher_ | _a preencher_ | _a preencher_ |
-| 4 campos inválidos (400) | _a preencher_ | _a preencher_ | _a preencher_ |
-| Produto inexistente (404) | _a preencher_ | _a preencher_ | _a preencher_ |
-| SKU duplicado (409) | _a preencher_ | _a preencher_ | _a preencher_ |
-| JSON quebrado (400) | _a preencher_ | _a preencher_ | _a preencher_ |
+| GET que dá certo (200) | 78,2 ms | 4,6 ms | 5,1 ms |
+| 4 campos inválidos (400) | 72,5 ms | 3,1 ms | 3,5 ms |
+| Produto inexistente (404) | 78,9 ms | 4,7 ms | 5,2 ms |
+| SKU duplicado (409) | 77,3 ms | 4,8 ms | 5,5 ms |
+| JSON quebrado (400) | 71,9 ms | 3,2 ms | 3,5 ms |
+
+Medianas das rodadas 2 a 5 (a 1 é warmup), 5 rodadas por configuração alternando a ordem, `down -v` entre rodadas, 21/12/2026,
+Apple M5, Docker 29.9.3, k6 v2.4.0, 2 CPUs e 1 GB por app, Java 25 (G1) e .NET 10.0.16. **Cada rodada começa com o container frio.**
+
+### Frio x quente
+
+Mais 5 rodadas por configuração, alternando a ordem: `down -v`, uma carga de 30 s para aquecer e, no mesmo container, a carga
+medida. Medianas das rodadas 2 a 5.
+
+| Configuração | req/s frio | req/s quente (mín–máx) | p95 frio | p95 quente | p99 frio | p99 quente |
+|---|---|---|---|---|---|---|
+| Spring Boot 4 (Bean Validation) | 4.235 | 21.127 (19.371–21.345) | 76,1 ms | 2,8 ms | 88,3 ms | 50,7 ms |
+| ASP.NET Core 10 (DataAnnotations) | 23.833 | 24.076 (18.582–25.092) | 4,1 ms | 3,3 ms | 21,6 ms | 18,2 ms |
+| ASP.NET Core 10 (FluentValidation) | 22.327 | 21.853 (14.869–25.178) | 4,6 ms | 3,6 ms | 24,0 ms | 21,1 ms |
+
+p95 quente por tipo de resposta:
+
+| Chamada | Spring Boot 4 | .NET (DataAnnotations) | .NET (FluentValidation) |
+|---|---|---|---|
+| GET que dá certo (200) | 3,5 ms | 3,4 ms | 3,7 ms |
+| 4 campos inválidos (400) | 2,1 ms | 2,5 ms | 2,7 ms |
+| Produto inexistente (404) | 3,5 ms | 3,5 ms | 3,8 ms |
+| SKU duplicado (409) | 2,9 ms | 3,8 ms | 4,0 ms |
+| JSON quebrado (400) | 2,2 ms | 2,5 ms | 2,8 ms |
+
+- **Frio, o .NET fez muito mais requisições.** Nos primeiros 30 s o JIT do Java ainda está aquecendo.
+- **Quente, a distância quase some:** as faixas de req/s se sobrepõem. O p95 do Java ficou um pouco menor e o p99, bem maior.
+- **DataAnnotations x FluentValidation:** faixas sobrepostas, frio e quente. Não dá para apontar diferença.
+
+**Compare fria com fria e quente com quente.**
 
 > **Ressalva:** no 404 e no 409 entram a ida ao Mongo e o log de cada stack, não só o custo da exceção.
 

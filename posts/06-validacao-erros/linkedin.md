@@ -1,7 +1,7 @@
 # Texto do post — LinkedIn #6
 
 > Anexar: `carrossel.pdf`, exportado do canvas de design. Publicação prevista: terça, 22/12/2026.
-> Rascunho: trocar cada [RESULTADO] pelos números do k6 na máquina local (mediana das rodadas 2 a 5), em `README.md`.
+> Números do k6 de 21/12/2026 (medianas das rodadas 2 a 5), detalhados em `README.md`.
 
 ---
 
@@ -29,8 +29,8 @@ E o ponto forte de cada um?
 🔸 **Spring Boot:** criar um erro novo é criar uma classe. Status, título e detalhe moram nela.
 🔸 **.NET:** o 400 completo já vem no caminho padrão, e trocar o motor de validação não muda o contrato.
 
-📊 Quanto custa errar? k6, 50 usuários simultâneos, 2 CPUs e 1 GB por app, 4 de cada 5 chamadas falhando de propósito: [RESULTADO]
-📊 DataAnnotations x FluentValidation no mesmo app: [RESULTADO]
+📊 Quanto custa errar? k6, 50 usuários simultâneos, 2 CPUs e 1 GB por app, 4 de cada 5 chamadas falhando de propósito. Frio (primeiros 30 s): .NET 23,8 mil req/s, Spring 4,2 mil. Aquecido: .NET 24,1 mil, Spring 21,1 mil, com as faixas se sobrepondo. Compare frio com frio e quente com quente.
+📊 DataAnnotations x FluentValidation no mesmo app: sem diferença que dê para apontar (24,1 mil x 21,9 mil req/s aquecido, faixas sobrepostas).
 
 Código nos comentários 👇
 Próximo post: acesso a dados no MongoDB. Na sua API, SKU repetido devolve 400, 409 ou 500?
