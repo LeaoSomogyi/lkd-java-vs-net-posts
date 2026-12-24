@@ -811,9 +811,20 @@ Ambos:
 Código em inglês; comentários e README em pt-BR; comentários explicam o porquê e apontam o equivalente na outra stack. Nada fica por preencher
 além dos resultados de performance. Nenhum número inventado no README: só os que saírem do CI ou do k6, com a origem.
 
+## Correções achadas na implementação (o código está certo; onde o texto acima divergir, vale isto)
+- **Java, `BigDecimal`:** o `@Field(targetType = DECIMAL128)` também converte os valores de consulta sobre aquele campo; a busca não voltaria vazia. A
+  propriedade `representation.big-decimal` só faz falta para outros `BigDecimal`.
+- **Java, `gte("dez")`:** no `price` compila e lança `ConversionFailedException` em execução; num campo sem `targetType` (`stock`) passa e volta vazio.
+- **Java, `findBySku`** daria 500 em volume antigo com SKUs repetidos: virou `findFirstBySkuOrderByIdAsc`.
+- **.NET, 400 do `sort`:** `ProblemDetails` com `errors` nas extensões (o writer do MVC descarta o `Errors` do `ValidationProblemDetails`).
+- **.NET, SKU repetido no PUT:** `MongoCommandException` (11000), e não `MongoWriteException`.
+- **.NET, `decimal` sem atributo** só virava string até o driver 2.x. Na 3.x o padrão é Decimal128.
+- **`size=99999999999`** vira 20, e não 100, nos dois (no Spring é `NumberFormatException`).
+- **`avgPrice`:** o `$round` devolveu duas casas nos dois lados (`382.93`, `199.90`, `73.63` no CI).
+
 ## Situação das execuções (24/12/2026)
 - **8h38**: a API do GitHub respondeu 403 para os dois repos; a rotina parou depois da spec.
-- **9h13**: os repos já estavam liberados. Spec revisada contra o código-fonte (quadro no topo) e implementação iniciada.
+- **9h13**: os repos já estavam liberados. Spec revisada contra o código-fonte (quadro no topo) e implementação concluída, com CI verde na `main` dos dois.
 - **Listagem x busca:** o `findAll(Pageable)` do Spring conta sempre; o .NET aplica a regra do `PageableExecutionUtils` nas duas rotas. O JSON é igual. No
   k6 as páginas 0 a 2 vêm cheias (60 produtos, `size=20`), então os dois lados fazem o `count` e a comparação é justa.
 - **Documento antigo sem `version` e PUT com `version` diferente de 0:** 409, nos dois.
