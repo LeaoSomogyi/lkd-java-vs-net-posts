@@ -15,6 +15,16 @@ Escrita em 24/12/2026 pela rotina de produção (quinta, 8h38), sem input prévi
 25/12/2026** (é Natal: o Leão decide se adia). Se uma execução futura encontrar este arquivo, reaproveita: só confere versões e
 complementa o que faltar, preservando o que está aqui.
 
+> **Revisada em 24/12/2026 (9h, segunda execução), com o código-fonte aberto nas tags exatas** (Spring Data Commons 4.2.1, Spring Data
+> MongoDB 5.2.1, Spring Boot 4.2.1, MongoDB.Driver 3.14.2). Quatro afirmações da primeira versão estavam erradas e foram corrigidas no texto:
+> 1. **O Spring TEM consulta tipada**: desde o Spring Data Commons 4.1 / MongoDB 5.1, `Criteria.where(Product::getPrice)`,
+>    `new Update().inc(Product::getStock, n)` e `Sort.by(Product::getId)` (`TypedPropertyPath`). O que continua só no .NET: o **valor** também é
+>    checado, e a **agregação** é tipada de ponta a ponta.
+> 2. **O `findAndModify` INCREMENTA o `@Version` sozinho** (`QueryOperations.UpdateContext.increaseVersionForUpdateIfNecessary`, com `1L`), desde que o
+>    update não mexa no campo. O que ele não faz: **conferir** a versão e atualizar o `@LastModifiedDate`.
+> 3. **`SimpleMongoRepository.findAll(Pageable)` SEMPRE faz `count`** (e antes do `find`). Quem pula o `count` é o `PageableExecutionUtils`.
+> 4. **O Boot tem propriedade** para a representação do decimal: `spring.data.mongodb.representation.big-decimal: decimal128`.
+
 Base de código: partir dos repos do **post #6** (`../lkd-validacao-erros-6-<stack>`, módulo único, com ProblemDetails, correlation id,
 chave como interceptor/authorization filter, G1 no container Java) e REMOVER: o `GET /api/validation`, o motor FluentValidation do .NET
 (pacotes, filtro, `App:Validation:Engine`) e o `GET /api/errors/boom` (fica só o handler do 500). MANTER o `BigDecimalDigitsValidator`/`[DecimalDigits]`:
@@ -25,12 +35,12 @@ O resto do tratamento de erros do post 6 continua valendo e não é reexplicado 
 
 | Item | Versão | Observação |
 |---|---|---|
-| Spring Boot (parent) | **4.2.1** | validada no CI do post 6 (21/12/2026); traz Spring Data 2025.2 (Spring Data MongoDB 5.2.x / Commons 4.2.x) e o driver Java 5.x |
+| Spring Boot (parent) | **4.2.1** | validada no CI do post 6 (21/12/2026); traz Spring Data 2026.1 (Spring Data MongoDB 5.2.1 / Commons 4.2.1) e o driver Java 5.x |
 | spring-boot-starter-data-mongodb | gerenciado pelo Boot | Spring Data MongoDB 5.2.x: exige `BigDecimalRepresentation` e `UuidRepresentation` explícitos (guia 4.x → 5.x) |
-| springdoc-openapi-starter-webmvc-ui | **3.3.0** | validada no post 6 |
+| springdoc-openapi-starter-webmvc-ui | **3.3.1** | tag de 23/12/2026, construída com o Boot 4.2.0; plano B: 3.3.0 (validada no post 6) |
 | .NET SDK / runtime | 10.0.x (runtime **10.0.16**) | próximo servicing só em 12/01/2027 |
 | Microsoft.AspNetCore.OpenApi / Mvc.Testing | **10.0.16** | |
-| MongoDB.Driver | **3.14.2** | validado no CI do post 6. A página de release notes consultada hoje ainda mostrava 3.14.1 no topo (cópia desatualizada); plano B: 3.14.1 |
+| MongoDB.Driver | **3.14.2** | validado no CI do post 6. confirmado em 24/12 como a tag mais nova do repositório do driver |
 | Swashbuckle.AspNetCore.SwaggerUI | **11.0.1** | só a UI |
 | xunit / runner / Test.Sdk | 2.9.3 / 3.1.4 / 17.14.1 | iguais aos posts anteriores |
 | GitHub Actions | `checkout@v5`, `setup-java@v5`, `setup-dotnet@v5` | |
@@ -39,18 +49,18 @@ O resto do tratamento de erros do post 6 continua valendo e não é reexplicado 
 
 ## O tema em uma frase
 O **Spring Data** escreve o repositório por você: uma interface com `findTop20ByStockLessThanOrderByStockAscIdAsc` vira consulta,
-`Pageable` vira `skip/limit/sort/count`, `@Version` vira concorrência otimista e `@CreatedDate` vira auditoria, mas as consultas dinâmicas
-falam com o banco por **nomes de campo em string** (`Criteria.where("price")`). O **MongoDB.Driver** do .NET não tem repositório pronto
-(você escreve cada método), mas toda consulta é **tipada**: LINQ e `Builders<Product>` usam `p => p.Price`, e renomear uma propriedade
-quebra a compilação, não a consulta.
+`Pageable` vira `skip/limit/sort/count`, `@Version` vira concorrência otimista e `@CreatedDate` vira auditoria. O **MongoDB.Driver** do .NET
+não tem repositório pronto (você escreve cada método), mas o **LINQ é da linguagem**: filtro, valor, update e até a agregação são checados pelo
+compilador. No Spring, as consultas dinâmicas também já aceitam caminho tipado (`Criteria.where(Product::getPrice)`, novidade do Spring Data 4.1/5.1),
+mas o valor é `Object` e a agregação continua em texto.
 
 As peças (cada uma visível num endpoint, num teste ou no CI):
 1. **Repositório**: interface sem implementação (Spring Data, *derived queries* + fragmento customizado) x classe escrita à mão sobre `IMongoCollection<T>`.
 2. **Paginação com total** (`GET /api/products?page&size&sort`): `Pageable` + `PagedModel` prontos no Spring; parser e envelope à mão no .NET, com o MESMO JSON.
-3. **Consulta dinâmica** (`GET /api/products/search`): `Criteria` com strings no Spring x LINQ composto e tipado no .NET.
+3. **Consulta dinâmica** (`GET /api/products/search`): `Criteria` com *method references* no Spring x `Builders<Product>.Filter` tipado no .NET.
 4. **Agregação** (`GET /api/products/stats`): `@Aggregation` com pipeline em string no repositório Spring x LINQ `GroupBy` tipado no .NET.
 5. **Concorrência otimista** (`PUT` com `version`): `@Version` pronto no Spring x filtro `{_id, version}` + `MatchedCount` à mão no .NET.
-6. **Atualização atômica** (`POST /api/products/{id}/stock-movements`): `findAndModify`/`FindOneAndUpdate` com filtro condicional e `$inc`, sem ler-modificar-gravar (aqui os dois são "prontos", e a pegadinha é que no Spring o `findAndModify` **ignora** `@Version` e a auditoria).
+6. **Atualização atômica** (`POST /api/products/{id}/stock-movements`): `findAndModify`/`FindOneAndUpdate` com filtro condicional e `$inc`, sem ler-modificar-gravar (aqui os dois são "prontos"; no Spring o `findAndModify` **incrementa** o `@Version` sozinho, mas **não** atualiza o `@LastModifiedDate`).
 7. **Índices declarados no modelo**: `@Indexed` + `MongoPersistentEntityIndexResolver` no Spring x `CreateIndexModel` com expressões tipadas no .NET; definição IDÊNTICA (`sku_unique` e `price_asc`).
 8. **Auditoria**: `@CreatedDate`/`@LastModifiedDate` + `@EnableMongoAuditing` no Spring x atribuição explícita no .NET.
 
@@ -58,16 +68,16 @@ As peças (cada uma visível num endpoint, num teste ou no CI):
 
 | Recurso | Tem pronto | No outro lado, à mão | Onde fica observável |
 |---|---|---|---|
-| **Paginação com `page`/`size`/`sort` e total** | **Spring**: `Pageable` resolvido da query string pelo `PageableHandlerMethodArgumentResolver` (com `max-page-size`, página negativa → 0, valor não numérico → padrão), `Page<T>` com contagem e `PagedModel` no JSON. Bônus: o `SimpleMongoRepository.findAll(Pageable)` **pula o `count`** quando a página veio incompleta (`PageableExecutionUtils`) | **.NET**: `PageRequestParser` (~60 linhas) que imita as MESMAS regras do resolver do Spring (tabela da peça 2), `PagedResponse<T>` com o envelope `{content, page:{size,number,totalElements,totalPages}}` e a mesma otimização do `count` | smoke: as mesmas URLs (`size=500`, `page=-1`, `size=abc`, `sort=price,desc&sort=name`) dão o MESMO `page` nos dois; testes do parser no .NET e do controller no Java com os MESMOS casos |
+| **Paginação com `page`/`size`/`sort` e total** | **Spring**: `Pageable` resolvido da query string pelo `PageableHandlerMethodArgumentResolver` (com `max-page-size`, página negativa → 0, valor não numérico → padrão), `Page<T>` com contagem e `PagedModel` no JSON. Bônus: o `PageableExecutionUtils` **pula o `count`** quando a página veio incompleta (usado na busca; o `findAll(Pageable)` pronto conta sempre) | **.NET**: `PageRequestParser` (~60 linhas) que imita as MESMAS regras do resolver do Spring (tabela da peça 2), `PagedResponse<T>` com o envelope `{content, page:{size,number,totalElements,totalPages}}` e a mesma otimização do `count` | smoke: as mesmas URLs (`size=500`, `page=-1`, `size=abc`, `sort=price,desc&sort=name`) dão o MESMO `page` nos dois; testes do parser no .NET e do controller no Java com os MESMOS casos |
 | **Concorrência otimista** | **Spring**: `@Version Long version` na entidade. `save()` filtra por `_id` + `version`, incrementa e lança `OptimisticLockingFailureException` se ninguém casou | **.NET**: `ReplaceOneAsync`/`UpdateOneAsync` com filtro `Id == id && Version == expected`, `$inc` na versão e, se `MatchedCount == 0`, uma leitura para decidir entre 404 e 409 | smoke: dois PUTs com a mesma `version` → 200 e depois **409 `Version conflict`** nos dois |
 | **Métodos de consulta derivados do nome** (`findBySku`, `findTop20ByStockLessThanOrderByStockAscIdAsc`) | **Spring**: só a assinatura na interface; o `PartTree` monta a consulta (e valida o nome no startup: método com propriedade inexistente derruba o contexto) | **.NET**: um método por consulta no repositório, com `Find(p => p.Sku == sku)` | `GET /api/products/by-sku/{sku}` e `GET /api/products/low-stock` iguais nos dois; teste no Java que cria o `PartTree` de cada método |
 | **Auditoria `createdAt`/`updatedAt`** | **Spring**: `@CreatedDate`/`@LastModifiedDate` + `@EnableMongoAuditing` | **.NET**: `CreatedAt = UpdatedAt = clock.Now` no insert, `Set(p => p.UpdatedAt, ...)` em cada update | smoke: `createdAt` não muda no PUT; `updatedAt` muda |
-| **Consultas tipadas (o nome do campo checado pelo compilador)** | **.NET**: LINQ (`AsQueryable().Where(p => p.Price >= min)`), `Builders<Product>.Filter.Gte(p => p.Price, min)`, `Update.Inc(p => p.Stock, delta)`, `IndexKeys.Ascending(p => p.Sku)`. Renomeou a propriedade, não compila | **Spring**: `Criteria.where("price")` e `Update().inc("stock", ...)` compilam com qualquer texto; um erro de digitação (`"stokc"`) devolve lista vazia em silêncio. À mão: `ProductFields` (constantes com os nomes **das propriedades Java**) usado em TODO `Criteria`/`Update`/`@Aggregation`... e um teste-guarda `ProductFieldsMatchMappingTest` que confere, pelo `MongoMappingContext`, que cada constante é uma propriedade persistente de `Product` | teste no Java (o guarda + um teste que mostra que `"stokc"` passa intacto pelo `QueryMapper`); teste no .NET que renderiza o filtro tipado e compara o BSON |
-| **Agregação tipada** | **.NET**: `AsQueryable().GroupBy(_ => 1).Select(g => new { Count = g.Count(), ... })` vira `$group` com os nomes certos | **Spring**: `@Aggregation(pipeline = { "{ $group: { _id: null, ... } }" })` no repositório, pipeline em string JSON (pronto, mas sem checagem: os campos ali são **nomes BSON**, não nomes Java) | `GET /api/products/stats` igual nos dois |
+| **Agregação tipada de ponta a ponta** | **.NET**: `AsQueryable().GroupBy(_ => 1).Select(g => new { Count = g.Count(), ... })` vira `$group` com os nomes certos; renomeou a propriedade, não compila | **Spring**: `@Aggregation(pipeline = { "{ $group: ... }" })`, texto JSON com **nomes BSON**. À mão: `StatsPipelineFieldsTest`, um teste-guarda que extrai cada `'$campo'` do pipeline e confere no `MongoMappingContext` que é um campo persistente de `Product` | `GET /api/products/stats` igual nos dois; o teste-guarda no Java e o teste do pipeline renderizado no .NET |
+| **Valor da consulta checado pelo compilador** | **.NET**: `Filter.Gte(p => p.Price, min)` só aceita `decimal`; `Filter.Gte(p => p.Price, "dez")` não compila | **Spring**: `Criteria.where(Product::getPrice).gte(Object)` confere o nome do campo, não o tipo do valor. À mão: a assinatura do fragmento (`BigDecimal minPrice`) é quem garante | teste no Java (`QueryValueTypeIsNotCheckedTest`): `gte("dez")` compila e passa pelo `QueryMapper` |
 
 README: **"O que o .NET não tem pronto (e tudo bem)"** no repo -net (paginação, versão otimista, métodos derivados, auditoria) e
-**"O que o Spring não tem pronto (e tudo bem)"** no repo -java (consultas e agregações tipadas; citar Querydsl e o `TypedAggregation`
-como meio-termo), cada um citando a seção do irmão em uma linha. O artigo destaca a tabela.
+**"O que o Spring não tem pronto (e tudo bem)"** no repo -java (agregação tipada e valor checado; dizer com todas as letras que o NOME do campo já é tipado
+desde o Spring Data 4.1; citar Querydsl como o passo seguinte), cada um citando a seção do irmão em uma linha. O artigo destaca a tabela.
 
 ## Domínio e documento
 
@@ -177,8 +187,9 @@ Regras (Java: `@PageableDefault(size = 20, sort = "id")` + `spring.data.web.page
   cada lado tem uma função `RegexEscaper.escape` de 5 linhas e o MESMO teste de tabela (`a.b`, `(x)`, `c++`, `50%`, `[A-Z]`, `x\y`, `ção`).
   O LINQ `p.Name.ToLower().Contains(q)` do driver NÃO é usado para isso (gera regex com escape próprio e o `ToLower` tem outra semântica
   de Unicode); README cita.
-- **Java**: `ProductSearchRepositoryImpl.search(filter, pageable)` monta `new Criteria()` e vai somando `Criteria.where(ProductFields.PRICE).gte(min)`
-  etc.; `Query.with(pageable)`; `mongoTemplate.find` + `PageableExecutionUtils`. Os nomes vêm de `ProductFields` (peça "tipada à mão").
+- **Java**: `ProductSearchRepositoryImpl.search(filter, pageable)` monta `new Criteria()` e vai somando `Criteria.where(Product::getPrice).gte(min)`
+  etc. (caminho tipado: `TypedPropertyPath`, desde o Spring Data MongoDB 5.1); `Query.with(pageable)`; `mongoTemplate.find` + `PageableExecutionUtils`.
+  SEM classe de constantes com nomes de campos: o *method reference* já resolve.
   Atenção: dois limites no MESMO campo (`price >= min` e `price <= max`) precisam ir no MESMO `Criteria.where("price").gte(min).lte(max)`;
   dois `where("price")` encadeados com `andOperator` funcionam, mas `.and("price")` duas vezes lança `InvalidMongoDbApiUsageException`. Pegadinha.
 - **.NET**: `IQueryable<Product> query = collection.AsQueryable(); if (min is not null) query = query.Where(p => p.Price >= min); ...`;
@@ -186,8 +197,7 @@ Regras (Java: `@PageableDefault(size = 20, sort = "id")` + `spring.data.web.page
   `collection.Find(filter)` **ou** tudo em `FilterDefinition` composto — escolher UM caminho e explicar no README. Recomendação: **filtro
   com `Builders<Product>.Filter` (`&=`)** para a busca, porque ele também serve para o `CountDocumentsAsync`, e **LINQ** para a agregação
   (peça 4). As duas formas são tipadas.
-- `minPrice`/`maxPrice` comparados como **Decimal128** nos dois (Java: `BigDecimal` + o `BigDecimalRepresentation.DECIMAL128` da
-  configuração; .NET: `decimal` com `[BsonRepresentation(BsonType.Decimal128)]`). Pegadinha: sem isso o Spring Data 5 compara com string
+- `minPrice`/`maxPrice` comparados como **Decimal128** nos dois (Java: `BigDecimal` + `spring.data.mongodb.representation.big-decimal: decimal128`; .NET: `decimal` com `[BsonRepresentation(BsonType.Decimal128)]`). Pegadinha: sem isso o Spring Data 5 compara com string
   (ou recusa) e o filtro de preço não acha nada.
 
 ### Peça 4 — Estatísticas (`GET /api/products/stats`)
@@ -245,13 +255,14 @@ Request `{ "delta": -3 }`: obrigatório → `delta is required`; entre -1000 e 1
 - Uma ida ao banco: `findAndModify`/`FindOneAndUpdate` com filtro `{ _id: id, stock: { $gte: -delta, $lte: 100000 - delta } }` (para `delta < 0`
   só o `$gte` importa, para `delta > 0` só o `$lte`; os dois lados mandam os dois limites sempre), update `{ $inc: { stock: delta, version: 1 }, $set: { updatedAt: now } }`,
   retorno do documento **depois** da alteração. 200 com o produto.
-- O `$inc` da versão usa **int64** (`1L` no Java; no .NET a propriedade já é `long`): `$inc` com int32 num campo ausente cria int32, e o documento
+- O `$inc` da versão usa **int64** (no Java o Spring Data já manda `1L`; no .NET a propriedade já é `long`): `$inc` com int32 num campo ausente cria int32, e o documento
   ficaria com `version` de tipo diferente do gravado pelo `@Version`/insert. O CI confere o tipo.
 - Se nada casou: lê o documento. Não existe → 404. Existe → **409** `Stock movement rejected`, detail
   `Product '<id>' has <stock> in stock; a movement of <delta> would leave it outside 0..100000.`, extensões `"stock": <stock>`, `"delta": <delta>`.
-- **Java**: `mongoTemplate.findAndModify(query, update, FindAndModifyOptions.options().returnNew(true), Product.class)`. **Pegadinha (conteúdo):**
-  o `findAndModify` NÃO passa pelo `@Version` nem pelo `@LastModifiedDate`: o `$inc` da versão e o `$set` do `updatedAt` são escritos à mão,
-  com os nomes de `ProductFields`. Teste.
+- **Java**: `mongoTemplate.findAndModify(query, update, FindAndModifyOptions.options().returnNew(true), Product.class)` com
+  `new Update().inc(Product::getStock, delta).set(Product::getUpdatedAt, now)`. **Conteúdo:** o `$inc` da versão NÃO é escrito: a entidade tem
+  `@Version` e o update não mexe nele, então o Spring Data acrescenta `$inc: { version: 1L }` sozinho (int64, inclusive em documento antigo). Mas ele
+  não **confere** a versão (nem deveria: o filtro condicional é que protege) e não passa pela auditoria: o `updatedAt` é à mão. Teste.
 - **.NET**: `FindOneAndUpdateAsync(filter tipado, Builders<Product>.Update.Inc(p => p.Stock, delta).Inc(p => p.Version, 1).Set(p => p.UpdatedAt, now),
   new FindOneAndUpdateOptions<Product> { ReturnDocument = ReturnDocument.After })`.
 - README (as duas): seção **"Por que não ler, somar e gravar?"** com o diagrama de corrida (duas requisições leem 10, uma grava 7 e outra 12) e
@@ -296,11 +307,10 @@ na peça 3. Mesmas técnicas do post 6 (Java: validação embutida do Spring 6.1
 
 ## Configuração
 - Java (`application.yml`): `spring.mongodb.uri` (Boot 4), `spring.data.mongodb.auto-index-creation: false`,
-  `spring.data.web.pageable.max-page-size: 100`, `spring.data.web.pageable.default-page-size: 20`. Conversões: `MongoConfig` com
-  `DefaultMongoTypeMapper(null)` (post 1) e **`BigDecimalRepresentation.DECIMAL128`** explícito (Spring Data MongoDB 5: sem default)
-  via `MongoCustomConversions.create(c -> c.bigDecimal(BigDecimalRepresentation.DECIMAL128))` — conferir o nome exato da API na tag 5.2.x
-  (no post 6 o `@Field(targetType = DECIMAL128)` resolvia o campo; agora ele também precisa valer para os **parâmetros** de consulta do `Criteria`
-  e do `@Aggregation`). `UuidRepresentation.STANDARD` no `MongoClientSettingsBuilderCustomizer` (não há UUID no domínio; só para não ter warning).
+  `spring.data.web.pageable.max-page-size: 100`, `spring.data.web.pageable.default-page-size: 20`. `MongoConfig` com
+  `DefaultMongoTypeMapper(null)` (post 1). **`spring.data.mongodb.representation.big-decimal: decimal128`** e
+  `spring.mongodb.representation.uuid: standard` (propriedades do Boot 4.2; conferir os defaults na tag). O decimal explícito vale também para os
+  **parâmetros** do `Criteria` e do `@Aggregation`; o `@Field(targetType = DECIMAL128)` do post 6 continua no campo.
 - .NET: `ConnectionStrings:MongoDb`, `Mongo:Database`, `App:ApiKey` como no post 6. `BsonClassMap`/atributos: `[BsonRepresentation(BsonType.Decimal128)]`
   no preço, `[BsonElement]` camelCase (ou `CamelCaseElementNameConvention` registrada uma vez, como nos posts anteriores), `[BsonIgnoreExtraElements]`.
 
@@ -736,9 +746,11 @@ Nos DOIS (mesmos nomes de caso, para o artigo):
 - 401 sem chave nas quatro escritas.
 Só no Java:
 - `DerivedQueriesParseTest`: `new PartTree(nomeDoMétodo, Product.class)` para cada derived query da interface (prova que o nome é a consulta).
-- `ProductFieldsMatchMappingTest`: cada constante de `ProductFields` é propriedade persistente de `Product` (`MongoMappingContext.getRequiredPersistentEntity(Product.class).getPersistentProperty(nome) != null`).
-- `MisspelledFieldIsNotCaughtTest`: `Criteria.where("stokc").gt(0)` passa pelo `QueryMapper` intacto (sem erro): documenta o risco que a peça "tipada à mão" cobre.
-- `FindAndModifySkipsVersionAndAuditingTest` (ou comentário + smoke, se precisar de banco): o `Update` do movimento inclui `$inc version` e `$set updatedAt` explícitos.
+- `StatsPipelineFieldsTest`: cada `'$campo'` do pipeline de `stats()` (lido da anotação `@Aggregation`) é campo persistente de `Product` no `MongoMappingContext`.
+- `QueryValueTypeIsNotCheckedTest`: `Criteria.where(Product::getPrice).gte("dez")` compila; o nome do campo é checado, o valor não.
+- `MisspelledFieldIsNotCaughtTest`: `Criteria.where("stokc").gt(0)` passa pelo `QueryMapper` intacto (sem erro): documenta por que usar `Product::getStock` e não o texto.
+- `FindAndModifyBumpsVersionTest` (com `MongoDatabaseFactory`/`MongoCollection` simulados, capturando o update enviado ao driver; se ficar frágil, comentário + smoke): o update do
+  movimento sai com `$inc: { stock, version: 1L }` sem o código citar `version`, e com o `$set updatedAt` explícito.
 Só no .NET:
 - `TypedQueriesTest`: o filtro e o update do movimento renderizados (`Inc(p => p.Stock, -3)` → `{ $inc: { stock: -3, version: 1 }, $set: { updatedAt: ... } }`).
 - A agregação de `stats` renderizada (`queryable.ToString()` ou `GetExecutionModel()`/`Translate`) contém `$group` com `count`, `totalStock`, `avgPrice`, `minPrice`, `maxPrice`
@@ -752,7 +764,7 @@ como rodar (curls de TODOS os endpoints, inclusive as URLs de paginação da tab
 **"Por que não ler, somar e gravar?"**; **"Documentos antigos sem version"** (2 linhas); pegadinhas; lado a lado; pronto x à mão; testes;
 performance ("Resultados" com `_(preenchido após a validação local)_`; no Java, a linha do G1 com link para `posts/04-mapeamento` do central);
 estrutura de pastas; licença MIT. Repo -java: **"Repositórios AOT do Spring Data"** (parágrafo: desde o Spring Data 2025.1 os derived queries podem
-ser gerados como código no build AOT, em vez de por reflexão no startup; não ligar neste repo, só citar e linkar — **conferir na documentação
+ser gerados como código no build AOT (`mongodb/aot.adoc` na tag 5.2.1 confirma `find/count/exists/delete` derivados, `@Query` e `@Aggregation`), em vez de por reflexão no startup; não ligar neste repo, só citar e linkar — **conferir na documentação
 antes de escrever**). Repo -net: **"E o EF Core?"** (parágrafo: provider oficial `MongoDB.EntityFrameworkCore` dá `DbContext`, change tracking e
 concorrência otimista com `[ConcurrencyCheck]`; a série usa o driver puro porque é o caminho mais comum e o que mostra o Mongo sem camadas).
 
@@ -767,13 +779,14 @@ fragmento `*Impl` ↔ (não precisa: a classe já é sua); Querydsl ↔ LINQ; `M
 ## Pegadinhas esperadas
 Java:
 1. **Spring Data MongoDB 5 sem `BigDecimalRepresentation`**: o `BigDecimal` do `Criteria`/`@Aggregation` não vira Decimal128 sozinho (o `@Field` só vale para o campo
-   na gravação/leitura). Sintoma: a busca por faixa de preço volta vazia. Configurar explícito.
+   na gravação/leitura). Sintoma: a busca por faixa de preço volta vazia. Configurar explícito
+   (`spring.data.mongodb.representation.big-decimal`).
 2. `@Version` com `version == null` = entidade nova = `save()` faz **insert** (chave duplicada em `_id`). Documentos antigos: ver "Domínio".
-3. `findAndModify` ignora `@Version` e auditoria (peça 6).
+3. `findAndModify` incrementa o `@Version` sozinho, mas não confere a versão nem atualiza o `@LastModifiedDate` (peça 6).
 4. `Criteria.where("price").gte(a)` e depois `.and("price").lte(b)` lança `InvalidMongoDbApiUsageException`: os dois limites no mesmo `where`.
 5. `@ParameterObject` no `Pageable` para o springdoc mostrar `page/size/sort` como parâmetros.
 6. `max-page-size` ajusta em silêncio (sem 400): é o comportamento que o .NET copia.
-7. Derived query com nome errado derruba o startup (bom); `Criteria` com string errada não (ruim): a peça "tipada à mão".
+7. Derived query com nome errado derruba o startup (bom); `Criteria` com string errada não (ruim): usar `Product::getStock`.
 8. `@EnableMongoAuditing` fora da classe `*Application` (slices de teste).
 9. Lições anteriores: `@MockitoBean`, `@ApiResponse` 201/204, springdoc fixo, 429 do Maven Central no `docker build` (re-run do job), G1 no container,
    `instance` preenchido à mão no Spring 7.1 e `type` nulo por padrão (post 6), Mermaid com rótulos entre aspas.
@@ -785,7 +798,7 @@ Java:
 5. `long Version` com documento antigo: `[BsonDefaultValue(0L)]` (sem isso, a leitura já dá 0, mas o filtro `Version == 0` NÃO casa com campo ausente: o PUT precisa de
    `Filter.Or(Eq(Version, 0), Exists(Version, false))` quando `expected == 0`). Mesmo comportamento do Java.
 6. `CreateManyAsync` com um índice que falha derruba os dois: criar separado (peça 7).
-7. `Math.Round` no LINQ da agregação (peça 4): incerteza de tradução.
+7. `Math.Round(x, 2)` no LINQ da agregação vira `$round` (conferido na 3.14.2, `RoundMethodToAggregationExpressionTranslator`); falta só provar com o `Average` dentro.
 8. Lições anteriores: `OpenApiSecuritySchemeReference` com `context.Document`, `[ProducesResponseType]`, `ToListAsync` do driver x .NET 10 (ambiguidade com
    `System.Linq.AsyncEnumerable`: usar `IAsyncCursorSource` explícito ou `MongoDB.Driver.IAsyncCursorSourceExtensions.ToListAsync`), `traceId` no ProblemDetails, Mermaid com aspas.
 Ambos:
@@ -798,12 +811,12 @@ Ambos:
 Código em inglês; comentários e README em pt-BR; comentários explicam o porquê e apontam o equivalente na outra stack. Nada fica por preencher
 além dos resultados de performance. Nenhum número inventado no README: só os que saírem do CI ou do k6, com a origem.
 
-## Situação desta execução (24/12/2026)
-- **Os repositórios `LeaoSomogyi/lkd-acesso-dados-7-java` e `LeaoSomogyi/lkd-acesso-dados-7-net` não estão liberados para a tarefa agendada**
-  (a API do GitHub respondeu 403 "não habilitado para esta sessão"). A rotina parou depois desta spec, como manda o fluxo. A implementação
-  roda na próxima execução que tiver acesso, reaproveitando este arquivo.
-- **Versões:** não houve como confirmar patches posteriores aos pins do post 6 nas fontes consultadas hoje (blog do Spring Boot 4.2.0 de 19/11,
-  release notes do driver C# ainda mostrando 3.14.1); mantidos os pins validados no CI do post 6. A próxima execução confere de novo.
+## Situação das execuções (24/12/2026)
+- **8h38**: a API do GitHub respondeu 403 para os dois repos; a rotina parou depois da spec.
+- **9h13**: os repos já estavam liberados. Spec revisada contra o código-fonte (quadro no topo) e implementação iniciada.
+- **Listagem x busca:** o `findAll(Pageable)` do Spring conta sempre; o .NET aplica a regra do `PageableExecutionUtils` nas duas rotas. O JSON é igual. No
+  k6 as páginas 0 a 2 vêm cheias (60 produtos, `size=20`), então os dois lados fazem o `count` e a comparação é justa.
+- **Documento antigo sem `version` e PUT com `version` diferente de 0:** 409, nos dois.
 
 ## Fontes (consultadas em 24/12/2026)
 - Spring Boot 4.2.0: https://spring.io/blog/2026/11/19/spring-boot-4-2-0-available-now/
@@ -811,3 +824,5 @@ além dos resultados de performance. Nenhum número inventado no README: só os 
 - Spring Data MongoDB 5.2 (migração): https://docs.spring.io/spring-data/mongodb/reference/5.2/migration-guides.html
 - MongoDB C# Driver, release notes (3.11 a 3.14.x): https://www.mongodb.com/docs/drivers/csharp/current/reference/release-notes/
 - Versões do Spring Boot 4.2.1, springdoc 3.3.0, .NET 10.0.16 e MongoDB.Driver 3.14.2: as fontes da spec do post #6 (`orquestracao/06-validacao-erros/spec.md`)
+- Spring Data 2026.1: https://spring.io/blog/2026/11/19/spring-data-2026-1-0-generally-available/
+- Código-fonte nas tags: https://github.com/spring-projects/spring-data-mongodb/tree/5.2.1, https://github.com/spring-projects/spring-data-commons/tree/4.2.1, https://github.com/mongodb/mongo-csharp-driver/tree/v3.14.2, https://github.com/springdoc/springdoc-openapi/tree/v3.3.1
