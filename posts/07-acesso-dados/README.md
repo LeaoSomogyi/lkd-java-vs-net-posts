@@ -6,7 +6,7 @@
 | **.NET** | [lkd-acesso-dados-7-net](https://github.com/LeaoSomogyi/lkd-acesso-dados-7-net) — ASP.NET Core 10 / MongoDB.Driver 3.14 |
 | **Swagger** | Java: http://localhost:8081/swagger · .NET: http://localhost:8082/swagger (Authorize → `lkd-demo-key`) |
 | **Post** | [linkedin.md](linkedin.md) · carrossel: `carrossel.pdf` (_a produzir_) |
-| **Status** | ✅ CI verde (174 testes Java / 228 testes .NET, Docker, Swagger e smoke test) · ⏳ validação local e k6 |
+| **Status** | ✅ CI verde (174 testes Java / 228 testes .NET, Docker, Swagger e smoke test) · ✅ validação local e k6 (25/12/2026, na bateria) |
 
 ## O problema
 
@@ -150,22 +150,40 @@ Cada iteração do k6 faz uma página ordenada, uma busca com filtros, um GET po
 estoque (+1 e -1) em 5 produtos disputados. São 50 VUs por 30 s, com 2 CPUs e 1 GB por app. No fim, o estoque dos 5 produtos tem de voltar ao
 valor inicial: se não voltar, o teste reprova.
 
+Medianas das rodadas 2 a 5 (a 1 é warmup), 5 rodadas por stack alternando a ordem, `down -v` entre rodadas, 25/12/2026, Apple M5
+**na bateria**, Docker 29.9.3, k6 v2.4.0, 2 CPUs e 1 GB por app, Java 25.0.5 (G1) e .NET 10.0.16. **Cada rodada começa com o container frio.**
+
 | Stack | req/s (mín–máx) | p50 | p95 | p99 (mín–máx) |
 |---|---|---|---|---|
-| Spring Boot 4 (Spring Data MongoDB) | _a preencher_ | _a preencher_ | _a preencher_ | _a preencher_ |
-| ASP.NET Core 10 (MongoDB.Driver) | _a preencher_ | _a preencher_ | _a preencher_ | _a preencher_ |
+| Spring Boot 4 (Spring Data MongoDB) | 1.957 (1.647–2.076) | 6,2 ms | 92,2 ms | 190,2 ms (181,5–210,7) |
+| ASP.NET Core 10 (MongoDB.Driver) | 7.544 (7.237–7.911) | 4,7 ms | 13,1 ms | 47,6 ms (42,5–58,4) |
 
-p95 por operação:
+p95 por operação (frio):
 
 | Operação | Spring Boot 4 | ASP.NET Core 10 |
 |---|---|---|
-| Página (`skip`, `limit`, `sort` e `count`) | _a preencher_ | _a preencher_ |
-| Busca com filtros e regex | _a preencher_ | _a preencher_ |
-| GET por id | _a preencher_ | _a preencher_ |
-| Agregação na coleção inteira | _a preencher_ | _a preencher_ |
-| Movimento de estoque atômico | _a preencher_ | _a preencher_ |
+| Página (`skip`, `limit`, `sort` e `count`) | 87,7 ms | 14,0 ms |
+| Busca com filtros e regex | 89,2 ms | 15,2 ms |
+| GET por id | 79,4 ms | 11,8 ms |
+| Agregação na coleção inteira | 187,9 ms | 15,1 ms |
+| Movimento de estoque atômico | 81,1 ms | 12,2 ms |
 
-Estoque final dos 5 produtos disputados: _a preencher_.
+### Frio x quente
+
+Mais uma carga de 30 s no mesmo container, logo depois da fria (medianas das rodadas 2 a 5):
+
+| Stack | req/s quente (mín–máx) | p50 | p95 | p99 (mín–máx) |
+|---|---|---|---|---|
+| Spring Boot 4 | 7.554 (7.262–7.770) | 4,1 ms | 23,7 ms | 59,0 ms (57,4–64,2) |
+| ASP.NET Core 10 | 9.351 (9.001–9.769) | 4,7 ms | 9,0 ms | 21,2 ms (19,5–24,7) |
+
+p95 quente por operação (Spring Boot 4 x ASP.NET Core 10): página 24,9 x 9,4 ms · busca 27,6 x 10,4 ms · GET por id 15,9 x 7,6 ms ·
+agregação 37,2 x 9,2 ms · movimento 10,5 x 7,7 ms.
+
+Estoque final dos 5 produtos disputados: **voltou ao valor inicial (100) em todas as 20 cargas** (`stock_drift` 0), sem erro HTTP.
+
+**Compare fria com fria e quente com quente.** A distância é grande na fria (o Java paga o aquecimento da JVM dentro da janela de 30 s)
+e cai bastante na quente. O .NET frio (7.544 req/s) fica na faixa do Java quente (7.554 req/s).
 
 > **Ressalva:** boa parte do tempo aqui é do próprio Mongo, igual para os dois. O `$group` varre a coleção inteira, então o volume
 > precisa ser apagado (`down -v`) entre as rodadas.
