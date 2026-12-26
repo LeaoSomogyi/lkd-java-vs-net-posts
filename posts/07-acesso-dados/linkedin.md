@@ -1,7 +1,7 @@
 # Texto do post — LinkedIn #7
 
 > Anexar: `carrossel.pdf`, exportado do canvas de design. Publicação prevista: sexta, 25/12/2026 (é Natal: o Leão decide se adia para terça, 29/12).
-> Rascunho: trocar cada [RESULTADO] pelos números do k6 na máquina local (mediana das rodadas 2 a 5), em `README.md`.
+> Números do k6 de 25/12/2026, Apple M5 na bateria (medianas das rodadas 2 a 5), detalhados em `README.md`.
 
 ---
 
@@ -35,8 +35,8 @@ E o ponto forte de cada um?
 🔸 **Spring Data:** o trabalho repetitivo some. Página, versão e auditoria são anotações.
 🔸 **MongoDB.Driver:** a consulta é C#. O erro aparece no build, não em produção.
 
-📊 k6, 50 usuários simultâneos, 2 CPUs e 1 GB por app, com página, busca, agregação e estoque disputado: [RESULTADO]
-📊 Estoque final depois de milhares de +1 e -1 nos mesmos 5 produtos: [RESULTADO]
+📊 k6, 50 usuários simultâneos, 2 CPUs e 1 GB por app, com página, busca, agregação e estoque disputado. Frio (primeiros 30 s): .NET 7,5 mil req/s, Spring 2 mil; p95 de 13 ms contra 92 ms. Aquecido: .NET 9,4 mil, Spring 7,6 mil. Compare frio com frio e quente com quente. O .NET frio fica na faixa do Spring quente.
+📊 Estoque final depois de milhares de +1 e -1 nos mesmos 5 produtos: voltou a 100 em todas as 20 cargas, nas duas stacks, sem erro HTTP.
 
 Código nos comentários 👇
 Próximo post: concorrência, virtual threads x async/await. Na sua API, o que acontece quando duas pessoas salvam o mesmo cadastro?
