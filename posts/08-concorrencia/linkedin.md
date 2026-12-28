@@ -1,7 +1,7 @@
 # Texto do post — LinkedIn #8
 
 > Anexar: `carrossel.pdf`, exportado do canvas de design. Publicação prevista: terça, 29/12/2026.
-> [RESULTADO] = números do k6 (medianas), a preencher depois da validação local. Os outros números são do CI e estão em `README.md`.
+> Os req/s são medianas do k6 local (28/12/2026), com a fila do driver .NET em 10.000. Os outros números são do CI. Todos estão em `README.md`.
 
 ---
 
@@ -32,10 +32,10 @@ E o ponto forte de cada um?
 🔸 **async/await:** a espera aparece no código, e o cancelamento vai junto.
 
 📊 k6, 1.000 usuários simultâneos, 200 ms de espera por requisição, 2 CPUs e 1 GB por app. O teto teórico é 5.000 req/s:
-• Spring com virtual threads: [RESULTADO] req/s
-• Spring com o pool padrão: [RESULTADO] req/s
-• .NET com async: [RESULTADO] req/s
-• .NET com chamada bloqueante: [RESULTADO] req/s
+• Spring com virtual threads: 4.657 req/s
+• Spring com o pool padrão: 1.009 req/s
+• .NET com async: 4.840 req/s
+• .NET com chamada bloqueante: 855 req/s
 
 Nenhum dos dois faz a CPU render mais. Eles só param de pagar pela espera.
 

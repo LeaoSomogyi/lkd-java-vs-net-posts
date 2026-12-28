@@ -72,3 +72,9 @@ Pendência fora do código: o primeiro push num repo vazio fez da `feat/concorre
 `gh repo edit LeaoSomogyi/lkd-concorrencia-8-net --default-branch main`. **Lição:** em repo vazio, empurrar a `main` primeiro.
 
 **Não validado no CI:** os dois apps no MESMO Mongo (compose central) e o k6 nos quatro modos.
+
+## Validação local (28/12/2026)
+
+- Build local dos dois repos, `smoke.sh` ok em 8081 e 8082 no mesmo Mongo; testes: 157 Java e 210 .NET, sem falha.
+- Interoperabilidade: cada lado lê o que o outro grava. Divergência de formato em datas com milissegundo terminado em zero: Java `.890Z`, .NET `.89Z`.
+- k6 nos quatro modos: ver `posts/08-concorrencia/README.md`. No .NET, `MongoWaitQueueFullException` com a fila padrão do driver (500); corrigido com `WaitQueueSize = 10_000` (211 testes .NET, sem erro nas rodadas novas).
