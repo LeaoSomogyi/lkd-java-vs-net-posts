@@ -32,10 +32,10 @@ E o ponto forte de cada um?
 🔸 **async/await:** a espera aparece no código, e o cancelamento vai junto.
 
 📊 k6, 1.000 usuários simultâneos, 200 ms de espera por requisição, 2 CPUs e 1 GB por app. O teto teórico é 5.000 req/s:
-• Spring com virtual threads: 4.657 req/s
-• Spring com o pool padrão: 1.009 req/s
-• .NET com async: 4.840 req/s
-• .NET com chamada bloqueante: 855 req/s
+• Spring com virtual threads: 4.649 req/s
+• Spring com o pool padrão: 1.012 req/s
+• .NET com async: 4.872 req/s
+• .NET com chamada bloqueante: 935 req/s
 
 Nenhum dos dois faz a CPU render mais. Eles só param de pagar pela espera.
 

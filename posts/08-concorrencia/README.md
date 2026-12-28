@@ -74,7 +74,7 @@ Tirar o limite de threads leva 1.000 requisições juntas até o pool de conexõ
 drivers tratam essa fila de jeitos diferentes. No .NET (`MongoDB.Driver` 3.14.2), por padrão cabem **500** esperando. Quem chega depois
 disso é recusado na hora, com `MongoWaitQueueFullException`. O driver Java não recusou nenhuma na mesma carga.
 
-Na primeira medição, o .NET `async` teve 3.922 erros por rodada (mediana), mesmo com p95 de 217 ms: recusar é rápido, e a latência
+Com a fila padrão, o .NET `async` teve 4.177 erros por rodada (mediana), mesmo com p95 de 219 ms: recusar é rápido, e a latência
 sozinha não mostra o problema. A correção é uma linha, sem mexer no pool:
 
 ```csharp
@@ -82,7 +82,7 @@ settings.WaitQueueSize = 10_000;   // padrão: 500. A propriedade está marcada 
 ```
 
 Com ela, as rodadas novas não tiveram erro. No modo bloqueante, o que antes virava recusa passou a aparecer como espera: o p95 foi de
-1,6 s para 2,3 s. O antes e depois está em [Performance](#performance).
+1,7 s para 2,1 s. O antes e depois está em [Performance](#performance).
 
 ## O que um lado tem pronto e o outro precisa codar à mão
 
@@ -183,25 +183,25 @@ Dois cenários, um depois do outro, com 2 CPUs e 1 GB por app:
 
 O teto é o mesmo para os dois. **Chegar perto dele quer dizer que a espera não custou thread**; não é corrida de velocidade.
 
-Medido em 28/12/2026 num Apple M5 (Docker 29.9.3 com 10 CPUs e 8 GB; 2 CPUs e 1 GB por app), Java 25 + Spring Boot 4.2.1, .NET 10 + ASP.NET Core 10, `mongo:8`, k6 2.4.0 em container, um app de cada vez. Um MongoDB alheio ao teste estava ligado e ocioso nas rodadas do Java e nas do .NET com a fila padrão, e parado nas do .NET com a fila de 10.000.
+Medido em 28/12/2026 num Apple M5 (Docker 29.9.3 com 10 CPUs e 8 GB; 2 CPUs e 1 GB por app), Java 25 + Spring Boot 4.2.1, .NET 10 + ASP.NET Core 10, `mongo:8`, k6 2.4.0 em container, um app de cada vez, sem outros containers na máquina.
 
 Mediana das rodadas 2 a 5 (modos certos) e 2 a 3 (modos errados), com `down -v` entre rodadas; a rodada 1 é warmup. O req/s divide as requisições pela duração nominal do cenário (30 s e 20 s). Os percentis incluem as respostas com erro, que são rápidas.
 
 | Modo | Espera: req/s com sucesso (mín–máx) | Espera: p50 | Espera: p95 | Espera: p99 (mín–máx) | Fan-out: req/s | Fan-out: p50 / p95 / p99 | Cotações incompletas | Erros HTTP | Pico de memória |
 |---|---|---|---|---|---|---|---|---|---|
-| Spring Boot 4, virtual threads | 4.657 (4.560–4.725) | 205 ms | 236 ms | 321 (272–362) ms | 948 (941–957) | 210 / 227 / 250 ms | 0 | 0 | 817 MiB |
-| Spring Boot 4, 200 threads (o padrão) | 1.009 (1.008–1.010) | 1.021 ms | 1.169 ms | 1.190 (1.153–1.227) ms | 972 (970–973) | 203 / 211 / 396 ms | 0 | 0 | 501 MiB |
-| ASP.NET Core 10, async | 4.840 (4.236–4.874) | 204 ms | 219 ms | 234 (232–971) ms | 976 (970–980) | 205 / 214 / 236 ms | 0 | 0 | 154 MiB |
-| ASP.NET Core 10, bloqueante | 855 (830–880) | 1.006 ms | 2.322 ms | 4.563 (4.488–4.638) ms | 430 (430–430) | 463 / 493 / 780 ms | 22 | 0 | 258 MiB |
+| Spring Boot 4, virtual threads | 4.649 (4.584–4.708) | 205 ms | 237 ms | 349 (303–421) ms | 953 (937–957) | 209 / 222 / 255 ms | 0 | 0 | 789 MiB |
+| Spring Boot 4, 200 threads (o padrão) | 1.012 (1.012–1.013) | 1.019 ms | 1.142 ms | 1.171 (1.134–1.208) ms | 971 (971–971) | 204 / 212 / 266 ms | 0 | 0 | 545 MiB |
+| ASP.NET Core 10, async | 4.872 (4.856–4.892) | 203 ms | 214 ms | 245 (237–247) ms | 974 (970–980) | 205 / 214 / 235 ms | 0 | 0 | 157 MiB |
+| ASP.NET Core 10, bloqueante | 935 (867–1.004) | 979 ms | 2.076 ms | 4.471 (4.352–4.590) ms | 434 (433–434) | 460 / 481 / 629 ms | 1 | 0 | 235 MiB |
 
 **A fila do driver .NET:** por padrão, o driver aceita 5 vezes o pool (500) esperando uma conexão e recusa o excedente com `MongoWaitQueueFullException` (conferido no log do modo `async`). O driver Java não recusou. O repo .NET passou a usar fila de 10.000, com o mesmo pool de 100. Antes e depois, pela mesma regra de mediana:
 
 | Modo ASP.NET Core | Fila do driver | Espera: req/s com sucesso | Espera: p95 | Espera: p99 | Erros HTTP |
 |---|---|---|---|---|---|
-| async | 500 (padrão) | 4.706 | 217 ms | 244 ms | 3.922 |
-| async | 10.000 | 4.840 | 219 ms | 234 ms | 0 |
-| bloqueante | 500 (padrão) | 576 | 1.603 ms | 3.257 ms | 36.973 |
-| bloqueante | 10.000 | 855 | 2.322 ms | 4.563 ms | 0 |
+| async | 500 (padrão) | 4.666 | 219 ms | 241 ms | 4.177 |
+| async | 10.000 | 4.872 | 214 ms | 245 ms | 0 |
+| bloqueante | 500 (padrão) | 548 | 1.703 ms | 2.973 ms | 39.950 |
+| bloqueante | 10.000 | 935 | 2.076 ms | 4.471 ms | 0 |
 
 > **Ressalva:** a espera é simulada. O teste mede quantas requisições cabem esperando ao mesmo tempo, e não a velocidade de cada stack.
 
