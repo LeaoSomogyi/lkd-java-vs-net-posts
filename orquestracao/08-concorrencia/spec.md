@@ -530,6 +530,14 @@ Ambos: 1. os limites são por instância do app. 2. Tempo em teste com margem. 3
 ## Depois deste post
 Nada daqui vira padrão da série automaticamente: o #9 segue como está na spec dele. Ligar virtual threads em todos os repos Java do #9 em diante é uma decisão do Leão (muda a comparação de performance com os posts anteriores).
 
+## Validação local (para a skill lkd-post)
+Quatro modos no k6. Certos (`spring-boot-4`, `aspnetcore-10`): 5 rodadas cada, mediana das rodadas 2 a 5, como sempre. Errados (`-platform`, `-blocking`): 3 rodadas bastam, mediana das 2 e 3.
+O container é recriado entre rodadas. Além do req/s e dos percentis por cenário, anotar `quotes_incomplete`, erros HTTP e o pico de memória (`docker stats`) de cada modo.
+
+## Situação (28/12/2026)
+Implementado e na `main` dos dois repos, CI verde no 1º ciclo. Imprecisões achadas na implementação: `@ConcurrencyLimit` não garante ordem de chegada; o executor também pode ser bean com
+`@Bean(defaultCandidate = false)`; em `sequenceDiagram`, `participant X as Nome` vai SEM aspas (elas aparecem no desenho). Bordas de `mode` e `slow` que divergem: `validacao-*.md`.
+
 ## Qualidade
 Código em inglês; comentários e README em pt-BR; comentários explicam o porquê e apontam o equivalente na outra stack. Nenhum número inventado: só do CI ou do k6, com a origem.
 

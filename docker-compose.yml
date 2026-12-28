@@ -10,6 +10,10 @@
 # Post #6: o .NET tem dois motores de validação. Para medir o segundo, recrie só o app e rode o k6-net de novo:
 #   NET_VALIDATION_ENGINE=FluentValidation docker compose up -d --force-recreate net
 #
+# Post #8: cada stack tem um modo errado, para medir (threads de plataforma no Java, chamada bloqueante no .NET). Ver posts/08-concorrencia:
+#   JAVA_VIRTUAL_THREADS=false docker compose up -d --force-recreate --no-deps java
+#   NET_BLOCKING_CALLS=true docker compose up -d --force-recreate --no-deps net
+#
 # Sempre rode os testes de carga UM DE CADA VEZ (mesma máquina, mesma carga, mesmos limites).
 name: lkd-java-vs-net
 
@@ -41,6 +45,8 @@ services:
     environment:
       MONGODB_URI: mongodb://mongo:27017/lkd
       APP_API_KEY: lkd-demo-key
+      # Só o post #8 lê esta variável; os outros a ignoram.
+      APP_VIRTUAL_THREADS: ${JAVA_VIRTUAL_THREADS:-true}
     depends_on:
       mongo:
         condition: service_healthy
@@ -58,6 +64,8 @@ services:
       App__ApiKey: lkd-demo-key
       # Só o post #6 lê esta variável; os outros a ignoram.
       App__Validation__Engine: ${NET_VALIDATION_ENGINE:-DataAnnotations}
+      # Só o post #8 lê esta variável.
+      App__Concurrency__BlockingCalls: ${NET_BLOCKING_CALLS:-false}
     depends_on:
       mongo:
         condition: service_healthy
