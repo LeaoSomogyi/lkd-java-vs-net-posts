@@ -161,7 +161,7 @@ duas ofertas que chegaram a tempo.
 ## O que vem por aí
 
 - **Java**: o `StructuredTaskScope`, feito para o fan-out, ainda é prévia no Java 25. Vira final no [JDK 28](https://www.infoq.com/news/2026/10/jep-543-jdk-28/), previsto para março de 2027.
-- **.NET 11** (novembro de 2026): o *runtime async* passa para o runtime o trabalho que hoje é do compilador. É [opcional por projeto](https://codingislove.com/dotnet-11-release/), e o código não muda.
+- **.NET 11** (novembro de 2026): o *runtime async* passa para o runtime o trabalho que hoje é do compilador. É um recurso em [preview](https://learn.microsoft.com/en-us/dotnet/csharp/asynchronous-programming/runtime-async), que se liga por projeto, e o código não muda.
 
 ## Pontos fortes de cada lado
 
@@ -232,4 +232,4 @@ docker compose --profile perf run --rm --no-deps -e STACK=aspnetcore-10-blocking
 - Código-fonte nas versões usadas: [Spring Boot 4.2.1](https://github.com/spring-projects/spring-boot/tree/v4.2.1), [Spring Framework 7.1.1](https://github.com/spring-projects/spring-framework/tree/v7.1.1), [ASP.NET Core 10.0.16](https://github.com/dotnet/aspnetcore/tree/v10.0.16), [runtime do .NET 10.0.16](https://github.com/dotnet/runtime/tree/v10.0.16)
 - [Spring Boot: execução de tarefas e virtual threads](https://docs.spring.io/spring-boot/reference/features/task-execution-and-scheduling.html)
 - [JEPs entre o JDK 21 e o 25](https://openjdk.org/projects/jdk/25/jeps-since-jdk-21) e [JEP 543 no JDK 28](https://www.infoq.com/news/2026/10/jep-543-jdk-28/)
-- [Novidades do ASP.NET Core no .NET 11](https://learn.microsoft.com/en-us/aspnet/core/release-notes/aspnetcore-11?view=aspnetcore-11.0)
+- [Novidades do ASP.NET Core no .NET 11](https://learn.microsoft.com/en-us/aspnet/core/release-notes/aspnetcore-11?view=aspnetcore-11.0) e [runtime async no C#](https://learn.microsoft.com/en-us/dotnet/csharp/asynchronous-programming/runtime-async)
