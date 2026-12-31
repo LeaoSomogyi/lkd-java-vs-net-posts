@@ -1,0 +1,152 @@
+{
+  "realm": "lkd",
+  "displayName": "LKD (somente estudo: os segredos deste arquivo são públicos)",
+  "enabled": true,
+  "sslRequired": "none",
+  "registrationAllowed": false,
+  "accessTokenLifespan": 900,
+  "clientScopes": [
+    {
+      "name": "basic",
+      "description": "Claim sub no access token",
+      "protocol": "openid-connect",
+      "attributes": {
+        "include.in.token.scope": "false",
+        "display.on.consent.screen": "false"
+      },
+      "protocolMappers": [
+        {
+          "name": "sub",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-sub-mapper",
+          "consentRequired": false,
+          "config": {
+            "access.token.claim": "true",
+            "introspection.token.claim": "true"
+          }
+        }
+      ]
+    },
+    {
+      "name": "lkd-api-audience",
+      "description": "Põe lkd-api no aud do access token",
+      "protocol": "openid-connect",
+      "attributes": {
+        "include.in.token.scope": "false",
+        "display.on.consent.screen": "false"
+      },
+      "protocolMappers": [
+        {
+          "name": "lkd-api",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "consentRequired": false,
+          "config": {
+            "included.custom.audience": "lkd-api",
+            "access.token.claim": "true",
+            "id.token.claim": "false",
+            "introspection.token.claim": "true"
+          }
+        }
+      ]
+    },
+    {
+      "name": "products:write",
+      "description": "Criar e alterar produtos",
+      "protocol": "openid-connect",
+      "attributes": {
+        "include.in.token.scope": "true",
+        "display.on.consent.screen": "false"
+      },
+      "protocolMappers": []
+    },
+    {
+      "name": "products:delete",
+      "description": "Apagar produtos",
+      "protocol": "openid-connect",
+      "attributes": {
+        "include.in.token.scope": "true",
+        "display.on.consent.screen": "false"
+      },
+      "protocolMappers": []
+    }
+  ],
+  "defaultDefaultClientScopes": [
+    "basic"
+  ],
+  "defaultOptionalClientScopes": [],
+  "clients": [
+    {
+      "clientId": "lkd-reader",
+      "name": "lkd-reader",
+      "description": "Token válido sem scope de escrita",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "lkd-reader-secret",
+      "serviceAccountsEnabled": true,
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "webOrigins": [
+        "http://localhost:8081",
+        "http://localhost:8082"
+      ],
+      "defaultClientScopes": [
+        "basic",
+        "lkd-api-audience"
+      ],
+      "optionalClientScopes": []
+    },
+    {
+      "clientId": "lkd-writer",
+      "name": "lkd-writer",
+      "description": "POST e PUT",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "lkd-writer-secret",
+      "serviceAccountsEnabled": true,
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "webOrigins": [
+        "http://localhost:8081",
+        "http://localhost:8082"
+      ],
+      "defaultClientScopes": [
+        "basic",
+        "lkd-api-audience",
+        "products:write"
+      ],
+      "optionalClientScopes": []
+    },
+    {
+      "clientId": "lkd-admin",
+      "name": "lkd-admin",
+      "description": "POST, PUT e DELETE",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "lkd-admin-secret",
+      "serviceAccountsEnabled": true,
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "webOrigins": [
+        "http://localhost:8081",
+        "http://localhost:8082"
+      ],
+      "defaultClientScopes": [
+        "basic",
+        "lkd-api-audience",
+        "products:write",
+        "products:delete"
+      ],
+      "optionalClientScopes": []
+    }
+  ]
+}

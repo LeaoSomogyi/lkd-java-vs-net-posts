@@ -13,6 +13,12 @@ Escrita em 27/12/2026, no chat, antes da produção de quinta (31/12, 8h38). Pub
 o Leão decide o dia, como fez no #7 no Natal). A rotina reaproveita este arquivo: só confere versões e complementa o que faltar,
 preservando o que está aqui.
 
+> **Conferência da rotina (31/12/2026), contra o código-fonte das tags exatas** (Boot 4.2.1, Spring Security 7.2.1, aspnetcore 10.0.16, Keycloak 26.8.4).
+> O que mudou na spec: (a) o 401 do Spring Security 7 **sempre** leva `resource_metadata="..."` (RFC 9728): o `WWW-Authenticate` sem token não é `Bearer` puro no Java
+> (diferença conhecida 4, smoke por stack); (b) o Swagger UI do .NET tem de vir **antes** do `UseAuthorization`; (c) 404 de rota e 405 sem token dão **401 nos dois**;
+> (d) Keycloak fora do ar = **500 no Spring** por padrão, 401 no .NET: alinhar no Java; (e) o `FACTOR_BEARER` entre as authorities; (f) smoke com espera do `/health` e
+> `base64` sem `-w0` (macOS); (g) `keycloak/lkd-realm.json` e `perf/load.js` prontos no repo central: copiar, não reescrever.
+
 > **Input do Leão (27/12/2026):** "Sobre a parte do jwt a ideia é mostrar como configurar, gerar o token, middlewares de validacao dos
 > scopes e tal". Ele aprovou o resumo da prévia da semana: config (`issuer-uri` no Spring x `Authority` no `AddJwtBearer`), scopes que
 > viram authorities sozinhos no Spring x claim `scope` separado à mão no .NET, 401 x 403 e o header `WWW-Authenticate` nos dois.
@@ -34,14 +40,14 @@ spec/validação do #8 marcar como padrão da série daqui para frente (se marca
 | Item | Versão | Observação |
 |---|---|---|
 | Spring Boot (parent) | **4.2.x** (4.2.1 validada no #7) | traz Spring Security 7.x |
-| **spring-boot-starter-security-oauth2-resource-server** | gerenciado pelo Boot | nome do Boot 4 (o antigo `spring-boot-starter-oauth2-resource-server` ficou como alias depreciado). Conferir no guia de migração do Boot 4 o starter de **teste** correspondente (`spring-security-test` traz o `jwt()`) |
+| **spring-boot-starter-security-oauth2-resource-server** | gerenciado pelo Boot | nome do Boot 4 (o antigo `spring-boot-starter-oauth2-resource-server` ficou como alias depreciado). Teste: **`spring-boot-starter-security-oauth2-resource-server-test`** (existe no Boot 4.2.1; traz o `spring-security-test`, que tem o `jwt()`) |
 | springdoc-openapi-starter-webmvc-ui | **3.3.1** | validada no #7 |
 | .NET SDK / runtime | 10.0.x (runtime **10.0.16**) | |
 | **Microsoft.AspNetCore.Authentication.JwtBearer** | **10.0.16** | mesma versão do runtime; traz `Microsoft.IdentityModel.JsonWebTokens` (usado nos testes para gerar token) |
 | Microsoft.AspNetCore.OpenApi / Mvc.Testing | **10.0.16** | |
 | MongoDB.Driver | **3.14.2** | |
 | Swashbuckle.AspNetCore.SwaggerUI | **11.0.1** | só a UI |
-| **Keycloak** (`quay.io/keycloak/keycloak`) | **26.8.x** (26.8.1 é de 10/2026) | fixar a tag exata mais nova da linha estável no dia; **nunca `latest`** |
+| **Keycloak** (`quay.io/keycloak/keycloak`) | **26.8.4** (21/12/2026) | tag exata; **nunca `latest`** |
 | xunit / runner / Test.Sdk | 2.9.3 / 3.1.4 / 17.14.1 | |
 | GitHub Actions | `checkout@v5`, `setup-java@v5`, `setup-dotnet@v5` | |
 | ~~Spring Authorization Server~~ / ~~Duende IdentityServer~~ / ~~OpenIddict~~ | **NÃO usar** | o emissor é o Keycloak, comum aos dois lados. README cita em uma linha que cada stack tem o seu servidor de autorização, se a pessoa quiser emitir token na própria app |
@@ -87,6 +93,10 @@ em uma linha. O artigo destaca a tabela.
 2. **`error_description` do 401** com token inválido: cada stack escreve a sua (ex.: Spring `An error occurred while attempting to decode the Jwt: ...`;
    .NET `The signature key was not found` / `The token expired at '...'`). O smoke confere só `Bearer error="invalid_token"`.
 3. `traceId` no ProblemDetails do .NET (post 6).
+4. **`resource_metadata` no 401 (RFC 9728), conferido na fonte:** o `BearerTokenAuthenticationEntryPoint` do Spring Security 7 SEMPRE acrescenta
+   `resource_metadata="http://host/.well-known/oauth-protected-resource"` ao `WWW-Authenticate`, e o `oauth2ResourceServer()` já publica esse endpoint (público, 200, JSON com `resource`),
+   sem configuração. O JwtBearer do .NET 10 não tem nada disso: sem token, o header é `Bearer` puro e a rota responde 401 pela fallback policy. É o mecanismo de descoberta que clientes
+   MCP usam. **Mantida** (é padrão de cada stack): o smoke confere cada lado, o README conta nos dois, e o README -net mostra em um parágrafo onde isso seria escrito à mão (`OnChallenge` + endpoint).
 
 ### Diferenças ALINHADAS neste post (README explica o padrão de cada um)
 - **Tolerância de relógio:** Spring `JwtTimestampValidator` = **60 s** por padrão; .NET `ClockSkew` = **5 min** por padrão. Alinhado em **60 s**: uma
@@ -98,7 +108,7 @@ em uma linha. O artigo destaca a tabela.
 
 ## O emissor: Keycloak no compose (comum aos dois repos e ao central)
 
-Realm **`lkd`**, arquivo `keycloak/lkd-realm.json` **IDÊNTICO (byte a byte)** nos dois repos e no repo central. Importado no start
+Realm **`lkd`**, arquivo `keycloak/lkd-realm.json` **IDÊNTICO (byte a byte)** nos dois repos e no repo central. **Pronto no repo central, em `keycloak/lkd-realm.json`: copiar sem alterar.** Importado no start
 (`start-dev --import-realm`). É ambiente de estudo: segredos de dev no arquivo, `sslRequired: none`; o README avisa em negrito.
 
 | Item | Valor |
@@ -191,10 +201,10 @@ README, seção **"Por onde passa o token"**, com Mermaid das duas pilhas lado a
 - **.NET:** correlation id → `UseExceptionHandler` → `UseStatusCodePages` → roteamento → **`UseAuthentication`** (`JwtBearerHandler`: valida e monta o `ClaimsPrincipal`;
   falha só marca) → **`UseAuthorization`** (policy do endpoint; sem usuário → challenge **401**; sem scope → forbid **403**) → MVC (binding/validação 400) → action.
 - Regras de ordem que viram teste: correlation id ANTES da segurança nos dois (senão o 401 sai sem `correlationId`; no Spring o filtro precisa de ordem menor que a
-  do `FilterChainProxy`, `SecurityProperties.DEFAULT_FILTER_ORDER`); no .NET `UseAuthentication` antes de `UseAuthorization`, os dois depois do roteamento.
-- **405 e 404 de rota sem token:** no Spring o `anyRequest().authenticated()` responde 401 antes do `DispatcherServlet`; no .NET depende de a fallback policy
-  valer para o endpoint de 405/para "sem endpoint". **A rotina confere e registra** em `validacao-*.md`; se diferir, vira diferença conhecida no README.
-  O smoke testa 405 **com** token (igual nos dois).
+  do `FilterChainProxy`, -100, `SecurityFilterProperties.DEFAULT_FILTER_ORDER` no Boot 4.2; o `HIGHEST_PRECEDENCE` do #7 já resolve); no .NET `UseAuthentication` antes de `UseAuthorization`, os dois depois do roteamento.
+- **405 e 404 de rota sem token: 401 nos dois** (conferido na fonte: o `AuthorizationMiddleware` aplica a fallback policy também quando não há endpoint). Vira teste e smoke.
+  Com token: 405 e 404 como no #6.
+- **Swagger UI no .NET:** pelo mesmo motivo, `UseSwaggerUI` tem de vir ANTES do `UseAuthorization`; depois dele, a fallback policy responde 401 para a página.
 
 ## Peça 4 — Scopes → permissão por rota
 
@@ -220,7 +230,7 @@ README, seção **"Por onde passa o token"**, com Mermaid das duas pilhas lado a
   .AddPolicy("products:delete", ...)
   .SetFallbackPolicy(new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build())` (padrão fechado, igual ao `anyRequest().authenticated()`).
   Controllers: `[Authorize(Policy = "products:write")]` no POST/PUT, `[Authorize(Policy = "products:delete")]` no DELETE, `[AllowAnonymous]` nos GETs públicos
-  e no `/health`; `app.MapOpenApi().AllowAnonymous()` (a UI do Swashbuckle é middleware, a fallback não pega). O nome da policy = o nome do scope (o Swagger usa).
+  e no `/health`; `app.MapOpenApi().AllowAnonymous()` (a UI do Swashbuckle é middleware: a fallback não pega se ela vier ANTES do `UseAuthorization`). O nome da policy = o nome do scope (o Swagger usa).
   `ScopeClaims.Has`: junta os claims `scope` e `scp`, separa por espaço (`StringSplitOptions.RemoveEmptyEntries`), compara ordinal. Mesmo helper no `/api/auth/me`.
   README cita a alternativa `IClaimsTransformation` (quebrar em vários claims `scope`, e aí o `RequireClaim` funciona) e o `RequireScope` do Microsoft.Identity.Web.
 - Ordem de respostas igual nos dois (teste + smoke): sem token → 401; token sem o scope → **403 antes do 404** (DELETE de id inexistente com `lkd-writer`) e **antes do 400**.
@@ -229,18 +239,18 @@ README, seção **"Por onde passa o token"**, com Mermaid das duas pilhas lado a
 
 | Situação | Status | `WWW-Authenticate` | ProblemDetails (`title` / `detail`) |
 |---|---|---|---|
-| sem header `Authorization` | 401 | exatamente `Bearer` | `Unauthorized` / `Missing bearer token.` |
+| sem header `Authorization` | 401 | .NET: exatamente `Bearer`. Java: `Bearer resource_metadata="<base>/.well-known/oauth-protected-resource"` (diferença conhecida 4) | `Unauthorized` / `Missing bearer token.` |
 | token malformado, assinatura que não confere, expirado, `iss` ou `aud` errados, alg errado | 401 | começa com `Bearer error="invalid_token"` (descrição livre, diferença conhecida 2) | `Unauthorized` / `Invalid bearer token.` |
 | token válido sem o scope da rota | 403 | **exatamente** `Bearer error="insufficient_scope", error_description="The request requires higher privileges than provided by the access token.", error_uri="https://tools.ietf.org/html/rfc6750#section-3.1"` | `Forbidden` / `The token does not have the required scope.` |
 
 Regras comuns (do post 6): `Content-Type: application/problem+json`, `type` rfc9110 (401 `#section-15.5.2`, 403 `#section-15.5.4`), `status`, `instance` (caminho),
 `correlationId` igual ao header `X-Correlation-Id`. Sem detalhe do erro do token no corpo (só no header e no log em DEBUG).
 - **Java:** `ProblemDetailsAuthenticationEntryPoint` chama primeiro o `BearerTokenAuthenticationEntryPoint` (ele escreve o header e o status) e depois
-  serializa o `ProblemDetail` com o `ObjectMapper`/`JsonMapper` do contexto (Jackson 3, lição do post 3); `detail` = "Missing" se não havia header, senão "Invalid".
+  serializa o `ProblemDetail` com o `ObjectMapper`/`JsonMapper` do contexto (Jackson 3, lição do post 3); `detail` = "Invalid" se o header escrito contém `error="invalid_token"`, senão "Missing" (mesma regra nos dois).
   `ProblemDetailsAccessDeniedHandler` idem sobre o `BearerTokenAccessDeniedHandler`. Conferir na tag o texto exato do header que o Spring Security 7 escreve
   (é a referência que o .NET copia).
 - **.NET:** `OnChallenge` NÃO chama `HandleResponse()` (o JwtBearer escreve o header e o 401; as status code pages põem o corpo). `OnForbidden` escreve o header do 403
-  (antes de a resposta começar). `CustomizeProblemDetails`: para 401, `detail` pelo header `Authorization` presente ou não; para 403, o `detail` da tabela.
+  (antes de a resposta começar). `CustomizeProblemDetails`: para 401, `detail` = "Invalid" se o `WWW-Authenticate` da resposta contém `error="invalid_token"`, senão "Missing"; para 403, o `detail` da tabela.
   Conferir que o `UseStatusCodePages` preenche o 401 do challenge (ele só age em resposta sem corpo).
 
 ## Peça 6 — `GET /api/auth/me`
@@ -250,6 +260,7 @@ Token obrigatório (qualquer scope). Resposta 200, campos nesta ordem:
   "audience": ["lkd-api"], "scopes": ["products:write"], "expiresAt": "2027-01-01T12:00:00Z" }
 ```
 - `scopes` ordenado (ordinal); `audience` sempre lista; `clientId` = claim `azp`; `expiresAt` ISO-8601 UTC com `Z`, sem fração (o `exp` é em segundos).
+- Conferir: desde o Spring Security 7 a autenticação por Bearer ganha também a authority `FACTOR_BEARER` (daí o filtro pelo prefixo; um teste documenta).
 - **Java (pronto):** `@AuthenticationPrincipal Jwt jwt` para os claims e `Authentication.getAuthorities()` filtrando o prefixo `SCOPE_` para `scopes` (mostra que a
   conversão já aconteceu antes do controller).
 - **.NET (à mão):** `User.FindFirstValue("sub")` etc. (funciona porque `MapInboundClaims = false`) e `ScopeClaims.All(User)` para `scopes`.
@@ -274,12 +285,15 @@ Token obrigatório (qualquer scope). Resposta 200, campos nesta ordem:
 
 ## Configuração
 - Java (`application.yml`): `spring.security.oauth2.resourceserver.jwt.issuer-uri: ${JWT_ISSUER_URI:http://localhost:8180/realms/lkd}`,
-  `jwk-set-uri: ${JWT_JWK_SET_URI:}` (vazio = descoberta pelo `issuer-uri`; conferir se o Boot aceita vazio ou se precisa de perfil `docker`), `audiences: [lkd-api]`.
+  `jwk-set-uri: ${JWT_JWK_SET_URI:}` (vazio = descoberta pelo `issuer-uri`; conferido: as condições do Boot usam `hasText`), `audiences: [lkd-api]`.
   Log útil para o README: `logging.level.org.springframework.security=DEBUG` mostra o filtro que respondeu (desligado por padrão).
 - .NET (`appsettings.json`): `Authentication:Schemes:Bearer` com `Authority`, `ValidAudiences`, `RequireHttpsMetadata: false`; no compose, `MetadataAddress` e
   `ValidIssuer` por env. Log útil: `Microsoft.AspNetCore.Authentication: Debug` mostra o motivo da falha.
-- Os dois **não sobem sem emissor configurado?** Não: a descoberta é preguiçosa nos dois. Se o Keycloak estiver fora, as rotas protegidas dão **401** e o log diz que
-  não buscou as chaves (conferir o status real nos dois: pode ser 500 em algum lado; se for, tratar para 401 com log WARN e anotar).
+- **Keycloak fora do ar** (a descoberta é preguiçosa nos dois: o app sobe). Conferido na fonte: no .NET sai 401 `invalid_token`; no Spring o decoder lança `JwtException`, que vira
+  `AuthenticationServiceException`, e o `AuthenticationEntryPointFailureHandler` a relança: **500**. Alinhar em **401** com log WARN no Java: `oauth2.withObjectPostProcessor(...)` sobre o
+  `BearerTokenAuthenticationFilter`, com um failure handler de `setRethrowAuthenticationServiceException(false)`; o entry point trata essa exceção como token inválido
+  (`InvalidBearerTokenException`, sem detalhe interno no header). README conta a pegadinha. Teste nos dois (decoder/ConfigurationManager que falha) e passo no CI: `docker compose stop keycloak`,
+  recriar só o app (`--force-recreate --no-deps`), rota pública 200, rota protegida com token válido 401.
 
 ## Swagger / OpenAPI
 Padrão `_padrao/swagger.md`, **trocando o esquema `ApiKey`** por:
@@ -296,7 +310,7 @@ Igual ao #7 (porta 8080 interna, 8081 Java, 8082 .NET; `cpus: "2"`, `mem_limit: 
 containers `lkd-jwt-java-*`/`lkd-jwt-net-*`), mais o serviço **`keycloak`** (sem limite de CPU; ele não é medido):
 ```yaml
   keycloak:
-    image: quay.io/keycloak/keycloak:26.8.x   # a rotina fixa a tag exata
+    image: quay.io/keycloak/keycloak:26.8.4
     command: ["start-dev", "--import-realm"]
     environment:
       KC_BOOTSTRAP_ADMIN_USERNAME: admin
@@ -327,6 +341,7 @@ containers `lkd-jwt-java-*`/`lkd-jwt-net-*`), mais o serviço **`keycloak`** (se
 ## CI (`.github/workflows/ci.yml`)
 Copiar do #7 e trocar só o necessário (no .NET: `Lkd.AutenticacaoJwt.sln`). Gatilhos iguais.
 1. `build-test` (sem Keycloak: os testes usam os tokens gerados em código).
+   Passo do `docker-smoke` antes do `down`: Keycloak fora do ar (seção Configuração), sempre por último.
 2. `docker-smoke` (`if: ${{ !cancelled() }}`): `docker compose up -d --wait mongo keycloak app`, roda `scripts/smoke.sh` (porta do lado, `KEYCLOAK_URL=http://localhost:8180`),
    imprime o payload decodificado de um token do `lkd-writer` e a resposta de `/api/auth/me` (vira print do artigo), o documento de descoberta lido **de dentro**
    da rede (`docker compose exec app` ou um container curl na mesma rede: mostra o `jwks_uri` interno), logs do app, `down -v`. Java: conferir o G1 no log.
@@ -367,12 +382,17 @@ problem() { # problem STATUS TITLE DETAIL
     || fail "ProblemDetails do $1"
 }
 b64url_dec() { local s; s=$(printf '%s' "$1" | tr '_-' '/+'); while [ $(( ${#s} % 4 )) -ne 0 ]; do s="$s="; done; printf '%s' "$s" | base64 -d; }
-b64url_enc() { base64 -w0 | tr '+/' '-_' | tr -d '='; }
+b64url_enc() { base64 | tr -d '=\n' | tr '+/' '-_'; }
 token() { # client credentials; o segredo de dev de cada cliente é <client_id>-secret
   curl -s --fail -X POST "$TOKEN_URL" -d grant_type=client_credentials \
     -d client_id="$1" -d client_secret="$1-secret" | jq -r .access_token
 }
 
+for i in $(seq 1 60); do
+  curl -fsS "$BASE_URL/health" >/dev/null 2>&1 && break
+  [ "$i" = 60 ] && fail "app não respondeu /health em 120s"
+  sleep 2
+done
 STACK=$(curl -s --fail "$BASE_URL/health" | jq -r .stack)
 ok "health ($STACK)"
 
@@ -395,9 +415,25 @@ ok "GET público sem token"
 # --- Peça 5: 401 ----------------------------------------------------------------------------------
 NEW='{"name":"Teclado JWT","sku":"'"$SKU"'","price":199.90,"stock":10}'
 req POST /api/products "" "$NEW"; expect 401 "POST sem token"
-[ "$(header www-authenticate)" = "Bearer" ] || fail "WWW-Authenticate sem token: '$(header www-authenticate)'"
+www=$(header www-authenticate)
+case "$STACK" in # diferença conhecida 4: o Spring Security 7 aponta o endpoint da RFC 9728
+  spring-boot-4) [[ "$www" == 'Bearer resource_metadata="'*'/.well-known/oauth-protected-resource"' ]] || fail "WWW-Authenticate sem token: '$www'" ;;
+  aspnetcore-10) [ "$www" = "Bearer" ] || fail "WWW-Authenticate sem token: '$www'" ;;
+  *) fail "stack desconhecida: $STACK" ;;
+esac
 problem 401 Unauthorized "Missing bearer token."
-ok "401 sem token: WWW-Authenticate: Bearer + ProblemDetails"
+ok "401 sem token: WWW-Authenticate: $www"
+
+req GET /.well-known/oauth-protected-resource
+case "$STACK" in
+  spring-boot-4) expect 200 "Spring: metadados do recurso protegido"; jq -e '.resource | length > 0' "$body" >/dev/null || fail "metadados sem resource" ;;
+  aspnetcore-10) expect 401 ".NET: rota inexistente cai na fallback policy" ;;
+esac
+ok "/.well-known/oauth-protected-resource: $code em $STACK (diferença mantida)"
+
+req GET /api/nada; expect 401 "rota inexistente sem token (padrão fechado)"
+req PATCH /api/products/000000000000000000000000; expect 401 "405 sem token vira 401"
+ok "padrão fechado: 404 e 405 sem token respondem 401"
 
 req POST /api/products "" '{}'; expect 401 "POST sem token e corpo inválido (401 antes de 400)"
 ok "401 antes de 400"
@@ -451,12 +487,16 @@ id=$(jq -r .id "$body"); ver=$(jq -r .version "$body")
 header location | grep -q "/api/products/$id\$" || fail "Location: '$(header location)'"
 ok "201 com o lkd-writer"
 
+req POST /api/products "$WRITER" "$NEW"; expect 409 "SKU repetido"
+ok "409 de SKU repetido"
+
 req PUT "/api/products/$id" "$WRITER" '{"name":"Teclado JWT 2","sku":"'"$SKU"'","price":209.90,"stock":9,"version":'"$ver"'}'
 expect 200 "PUT com products:write"
 ok "PUT com o lkd-writer"
 
 req PATCH "/api/products/$id" "$WRITER" '{}'; expect 405 "PATCH com token"
-ok "405 com token"
+req GET /api/nada "$WRITER"; expect 404 "rota inexistente com token"
+ok "405 e 404 de rota com token"
 
 req DELETE "/api/products/$id" "$WRITER"; expect 403 "DELETE com o lkd-writer (sem products:delete)"
 [ "$(header www-authenticate)" = "$FORBIDDEN_WWW" ] || fail "WWW-Authenticate do 403 no DELETE"
@@ -488,7 +528,7 @@ A rotina pode acrescentar os blocos do smoke do #7 que continuam valendo (casos 
 `-H "X-Api-Key: ..."` pelo token do `lkd-writer`, desde que o arquivo continue idêntico nos dois repos.
 
 ## perf/load.js — IDÊNTICO nos dois repos (byte a byte)
-A rotina escreve no formato dos posts anteriores (cabeçalho comentado, `textSummary`, summary JSON em `RESULTS_DIR/<stack>.json`,
+**Pronto em `posts/09-autenticacao-jwt/perf/load.js` no repo central: copiar sem alterar.** Formato dos posts anteriores (cabeçalho comentado, `textSummary`, summary JSON em `RESULTS_DIR/summary-<stack>.json`, sem os tokens do setup,
 `http.setResponseCallback(http.expectedStatuses(...))` com 200/401/403). Contrato:
 - Variáveis: `BASE_URL` (default `http://localhost:8080`), `KEYCLOAK_URL` (default `http://localhost:8180`; no compose `http://keycloak:8080`), `STACK`, `RESULTS_DIR`.
 - `setup()`: pega os tokens do `lkd-writer` e do `lkd-admin` (client credentials, uma vez só; o token vale 15 min e o teste dura 30 s), cria 20 produtos com
@@ -507,7 +547,7 @@ Nos DOIS (mesmos nomes de caso, para o artigo), com o token assinado da peça 2:
 - válido com `products:write` → POST 201; expirado há 30 s → aceito; expirado há **90 s** → 401 `invalid_token`; `nbf` 90 s no futuro → 401.
 - `iss` errado → 401; `aud` sem `lkd-api` → 401; assinado com outra chave → 401; **HS256** (com a chave pública como segredo, o ataque clássico) → 401; `alg: none` → 401.
 - sem claim `scope` → 403; `scope: "products:write products:delete"` → DELETE 204 (prova que o espaço separa); `scope: "products:writer"` → 403 (comparação exata).
-- `WWW-Authenticate`: sem token = `Bearer`; 403 = o texto exato da peça 5.
+- `WWW-Authenticate`: sem token = `Bearer` no .NET e `Bearer resource_metadata="..."` no Java; 403 = o texto exato da peça 5.
 - ProblemDetails do 401 e do 403 (title, detail, type, `correlationId` igual ao header).
 - 401 antes de 400; 403 antes de 400 e antes de 404.
 - GETs públicos sem token → 200; `/api/auth/me` sem token → 401; `/api/auth/me` com token → os campos da peça 6.
@@ -556,7 +596,7 @@ Java:
 2. `MapInboundClaims` padrão `true` renomeia `sub` e `scp`: `User.FindFirst("sub")` volta nulo.
 3. `ClockSkew` padrão de 5 min (ver diferenças alinhadas).
 4. `RequireHttpsMetadata` padrão `true` com `http://` → exceção na primeira requisição.
-5. Fallback policy pega `MapOpenApi` e `/health`: `AllowAnonymous()` / `[AllowAnonymous]`. A UI do Swashbuckle é middleware e não é afetada.
+5. Fallback policy pega `MapOpenApi` e `/health`: `AllowAnonymous()` / `[AllowAnonymous]`. A UI do Swashbuckle é middleware: registrar ANTES do `UseAuthorization`, senão a fallback a pega.
 6. `OnChallenge` com `HandleResponse()` impede o header; não chamar. `OnForbidden` precisa escrever o header antes de a resposta começar.
 7. `UseAuthentication`/`UseAuthorization` fora de ordem ou antes do roteamento: a policy do endpoint não é vista e tudo vira 401 (ou nada é protegido).
 8. Lições anteriores: `OpenApiSecuritySchemeReference` com `context.Document`, `[ProducesResponseType]`, `ToListAsync` do driver x .NET 10, `traceId`.
@@ -574,6 +614,9 @@ além dos resultados de performance. Nenhum número inventado no README: só os 
 Nenhum segredo real: só os de dev do realm, com aviso. Nenhum token real colado em README ou teste (os dos testes são gerados na hora).
 
 ## Fontes (consultadas em 27/12/2026; a rotina confere de novo)
+- Conferidas pela rotina em 31/12/2026: Keycloak 26.8.4, https://www.keycloak.org/2026/12/keycloak-2684-released · .NET 10.0.16, https://devblogs.microsoft.com/dotnet/dotnet-and-dotnet-framework-december-2026-servicing-updates/ ·
+  Spring Security 7.2, https://docs.spring.io/spring-security/reference/7.2/whats-new.html e https://docs.spring.io/spring-security/reference/7.2/servlet/oauth2/resource-server/protected-resource-metadata.html ·
+  tags do GitHub: Spring Boot 4.2.1, springdoc 3.3.1, MongoDB.Driver 3.14.2, Swashbuckle 11.0.1
 - Keycloak 26.8.1 (10/2026): https://www.keycloak.org/2026/10/keycloak-2681-released · hostname v2 e backchannel dinâmico: https://www.keycloak.org/server/hostname
 - Starter do Boot 4: https://central.sonatype.com/artifact/org.springframework.boot/spring-boot-starter-security-oauth2-resource-server ·
   troca de nomes dos starters no Boot 4: https://docs.openrewrite.org/recipes/java/spring/boot4/renamedeprecatedstartersmanagedversions
