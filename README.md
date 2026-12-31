@@ -31,7 +31,7 @@ lado a lado, para entender como cada uma resolve o problema.
 | 6 | Validação e tratamento de erros | [lkd-validacao-erros-6-java](https://github.com/LeaoSomogyi/lkd-validacao-erros-6-java) | [lkd-validacao-erros-6-net](https://github.com/LeaoSomogyi/lkd-validacao-erros-6-net) | [posts/06-validacao-erros](posts/06-validacao-erros) |
 | 7 | Acesso a dados no MongoDB (Spring Data x MongoDB.Driver) | [lkd-acesso-dados-7-java](https://github.com/LeaoSomogyi/lkd-acesso-dados-7-java) | [lkd-acesso-dados-7-net](https://github.com/LeaoSomogyi/lkd-acesso-dados-7-net) | [posts/07-acesso-dados](posts/07-acesso-dados) |
 | 8 | Concorrência (virtual threads x async/await) | [lkd-concorrencia-8-java](https://github.com/LeaoSomogyi/lkd-concorrencia-8-java) | [lkd-concorrencia-8-net](https://github.com/LeaoSomogyi/lkd-concorrencia-8-net) | [posts/08-concorrencia](posts/08-concorrencia) |
-| 9 | Autenticação JWT (Spring Security Resource Server x JwtBearer) | `lkd-autenticacao-jwt-9-java` _(em breve)_ | `lkd-autenticacao-jwt-9-net` _(em breve)_ | `posts/09-autenticacao-jwt` |
+| 9 | Autenticação JWT (Spring Security Resource Server x JwtBearer) | [lkd-autenticacao-jwt-9-java](https://github.com/LeaoSomogyi/lkd-autenticacao-jwt-9-java) | [lkd-autenticacao-jwt-9-net](https://github.com/LeaoSomogyi/lkd-autenticacao-jwt-9-net) | [posts/09-autenticacao-jwt](posts/09-autenticacao-jwt) |
 | 10 | Autorização (@PreAuthorize x policies e requirements) | `lkd-autorizacao-10-java` _(em breve)_ | `lkd-autorizacao-10-net` _(em breve)_ | `posts/10-autorizacao` |
 | 11 | Gestão de usuários (Spring Security + UserDetailsService x ASP.NET Core Identity) | `lkd-identidade-11-java` _(em breve)_ | `lkd-identidade-11-net` _(em breve)_ | `posts/11-identidade` |
 | 12 | Testes de integração (Testcontainers x WebApplicationFactory) | `lkd-testes-integracao-12-java` _(em breve)_ | `lkd-testes-integracao-12-net` _(em breve)_ | `posts/12-testes-integracao` |
@@ -84,11 +84,18 @@ Para outro post, troque as variáveis:
 POST=injecao-dependencia-2 POST_DIR=02-injecao-dependencia docker compose up --build
 ```
 
+Do post #9 em diante as APIs validam tokens de um Keycloak, que sobe no profile `auth`:
+
+```bash
+POST=autenticacao-jwt-9 POST_DIR=09-autenticacao-jwt docker compose --profile auth up --build
+```
+
 ## Estrutura
 
 ```
 lkd-java-vs-net-posts/
-├── docker-compose.yml        # mongo + java + net (+ k6 no profile "perf")
+├── docker-compose.yml        # mongo + java + net (+ k6 no profile "perf", Keycloak no "auth")
+├── keycloak/                 # realm de estudo, do post #9 em diante
 ├── posts/
 │   └── 01-middlewares/
 │       ├── README.md         # o artigo completo

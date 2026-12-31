@@ -14,6 +14,10 @@
 #   JAVA_VIRTUAL_THREADS=false docker compose up -d --force-recreate --no-deps java
 #   NET_BLOCKING_CALLS=true docker compose up -d --force-recreate --no-deps net
 #
+# Post #9: as APIs validam tokens de um Keycloak, que só sobe no profile "auth" (os posts #1 a #8 não precisam dele):
+#   POST=autenticacao-jwt-9 POST_DIR=09-autenticacao-jwt docker compose --profile auth up --build
+#   Admin do Keycloak: http://localhost:8180 (admin/admin). Os segredos em keycloak/lkd-realm.json são só de estudo.
+#
 # Sempre rode os testes de carga UM DE CADA VEZ (mesma máquina, mesma carga, mesmos limites).
 name: lkd-java-vs-net
 
@@ -36,6 +40,28 @@ services:
       retries: 20
       start_period: 10s
 
+  # Emissor dos tokens (post #9 em diante). KC_HOSTNAME fixa o "iss"; o backchannel dinâmico devolve o jwks_uri com o host de quem pergunta.
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.8.4
+    profiles: ["auth"]
+    command: ["start-dev", "--import-realm"]
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: admin
+      KC_HOSTNAME: http://localhost:8180
+      KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
+      KC_HEALTH_ENABLED: "true"
+    ports:
+      - "8180:8080"
+    volumes:
+      - ./keycloak/lkd-realm.json:/opt/keycloak/data/import/lkd-realm.json:ro
+    healthcheck:
+      test: ["CMD-SHELL", "exec 3<>/dev/tcp/127.0.0.1/9000 && printf 'GET /health/ready HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n' >&3 && grep -q UP <&3"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 20s
+
   java:
     build:
       context: https://github.com/LeaoSomogyi/lkd-${POST:-middlewares-1}-java.git#main
@@ -47,9 +73,15 @@ services:
       APP_API_KEY: lkd-demo-key
       # Só o post #8 lê esta variável; os outros a ignoram.
       APP_VIRTUAL_THREADS: ${JAVA_VIRTUAL_THREADS:-true}
+      # Post #9 em diante: o emissor do token (o que está no "iss") e o endereço interno das chaves.
+      JWT_ISSUER_URI: http://localhost:8180/realms/lkd
+      JWT_JWK_SET_URI: http://keycloak:8080/realms/lkd/protocol/openid-connect/certs
     depends_on:
       mongo:
         condition: service_healthy
+      keycloak:
+        condition: service_healthy
+        required: false # sem o profile "auth", o app sobe sem ele
     <<: *limits
 
   net:
@@ -66,9 +98,15 @@ services:
       App__Validation__Engine: ${NET_VALIDATION_ENGINE:-DataAnnotations}
       # Só o post #8 lê esta variável.
       App__Concurrency__BlockingCalls: ${NET_BLOCKING_CALLS:-false}
+      # Post #9 em diante: o emissor do token (o que está no "iss") e o endereço interno do documento de descoberta.
+      Authentication__Schemes__Bearer__ValidIssuer: http://localhost:8180/realms/lkd
+      Authentication__Schemes__Bearer__MetadataAddress: http://keycloak:8080/realms/lkd/.well-known/openid-configuration
     depends_on:
       mongo:
         condition: service_healthy
+      keycloak:
+        condition: service_healthy
+        required: false
     <<: *limits
 
   k6-java:
@@ -79,6 +117,7 @@ services:
     environment:
       BASE_URL: http://java:8080
       API_KEY: lkd-demo-key
+      KEYCLOAK_URL: http://keycloak:8080 # só o post #9 em diante
       STACK: spring-boot-4
       RESULTS_DIR: /perf/results
     volumes:
@@ -93,6 +132,7 @@ services:
     environment:
       BASE_URL: http://net:8080
       API_KEY: lkd-demo-key
+      KEYCLOAK_URL: http://keycloak:8080 # só o post #9 em diante
       STACK: aspnetcore-10
       RESULTS_DIR: /perf/results
     volumes:
